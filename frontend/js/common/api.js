@@ -13,9 +13,24 @@
     }
 
     function anonymous(path, method) {
-        const route = path.split("?")[0].replace(/\/$/, "");
-        return (method === "POST" && ["/auth/login", "/setup/first-admin"].includes(route))
-            || (method === "GET" && route === "/setup/status");
+        const [rawRoute, query = ""] = path.split("?");
+        const route = rawRoute.replace(/\/$/, "");
+        if (route === "/ai/guest-session" || route === "/ai/conversations" || /^\/ai\/conversations\/[a-f0-9-]+\/messages$/i.test(route)) return true;
+        if (method === "POST" && ["/auth/login", "/auth/customer/register", "/setup/first-admin", "/reservations/deposit/momo/notify", "/ai/menu/consult", "/ai/menu/consult/stream"].includes(route)) {
+            return true;
+        }
+        if (method === "GET") {
+            const params = new URLSearchParams(query);
+            if (params.get("includeInactive") === "true") return false;
+            return route === "/setup/status"
+                || route === "/menu"
+                || route === "/foods"
+                || /^\/foods\/\d+$/.test(route)
+                || route === "/categories"
+                || /^\/categories\/\d+$/.test(route)
+                || route.startsWith("/public/");
+        }
+        return false;
     }
 
     function errorMessage(status, payload) {
@@ -41,10 +56,18 @@
         }
         const method = (options.method || "GET").toUpperCase();
         const isAnonymous = anonymous(path, method);
+        // Các trang cũ có thể tải dữ liệu ngay khi script chạy: đợi hồ sơ thật trước.
+        // /users/me là chính bước bootstrap, không được đợi promise của nó.
+        if (!isAnonymous && path.split("?")[0] !== "/users/me" && !auth.isPublicPage()) {
+            if (auth.isCheckingPageAccess()) await auth.ready;
+            if (auth.getToken() && !auth.isPageAllowed()) {
+                throw new ApiError("Bạn không có quyền truy cập màn hình này.", 403, null);
+            }
+        }
         const requestToken = auth.getToken();
         const headers = new Headers(options.headers || {});
         if (options.body !== undefined && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-        if (!isAnonymous && requestToken) headers.set("Authorization", `Bearer ${requestToken}`);
+        if (requestToken && (!isAnonymous || path.startsWith("/ai/"))) headers.set("Authorization", `Bearer ${requestToken}`);
         if (!isAnonymous && !requestToken) {
             auth.clearSession();
             auth.redirectToLogin();
@@ -53,7 +76,7 @@
 
         let response;
         try {
-            response = await fetch(`${baseUrl}${path}`, { ...options, method, headers });
+            response = await fetch(`${baseUrl}${path}`, { ...options, method, headers, ...(path.startsWith("/ai/") ? { credentials: "include" } : {}) });
         } catch (error) {
             if (error.name === "AbortError") throw error;
             throw new ApiError("Không kết nối được Backend. Hãy kiểm tra server và cấu hình CORS.", 0, null);
@@ -69,6 +92,7 @@
             try { payload = await readPayload(response); } catch (_) { /* Dùng thông báo theo HTTP status. */ }
             throw new ApiError(errorMessage(response.status, payload), response.status, payload);
         }
+        if (asBlob === "stream") return response;
         if (asBlob) return { blob: await response.blob(), headers: response.headers };
         return readPayload(response);
     }
@@ -94,11 +118,65 @@
         return name;
     }
 
+    async function streamPost(path, body, onEvent, options = {}) {
+        const headers = new Headers(options.headers || {});
+        headers.set("Accept", "text/event-stream");
+        const response = await request(path, {
+            ...options,
+            method: "POST",
+            headers,
+            body: body === undefined ? undefined : JSON.stringify(body)
+        }, "stream");
+
+        if (!response.body || typeof response.body.getReader !== "function") {
+            const text = await response.text();
+            parseSseBuffer(text + "\n\n", onEvent);
+            return;
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            buffer = parseSseBuffer(buffer, onEvent);
+        }
+        buffer += decoder.decode();
+        if (buffer.trim()) parseSseBuffer(buffer + "\n\n", onEvent);
+    }
+
+    function parseSseBuffer(buffer, onEvent) {
+        const normalized = buffer.replace(/\r\n/g, "\n");
+        let boundary = normalized.indexOf("\n\n");
+        let rest = normalized;
+        while (boundary >= 0) {
+            const rawFrame = rest.slice(0, boundary);
+            rest = rest.slice(boundary + 2);
+            let eventName = "message";
+            const dataLines = [];
+            for (const line of rawFrame.split("\n")) {
+                if (line.startsWith("event:")) eventName = line.slice(6).trim();
+                else if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+            }
+            if (dataLines.length && typeof onEvent === "function") {
+                const rawData = dataLines.join("\n");
+                let parsed = rawData;
+                try { parsed = JSON.parse(rawData); } catch (_) { /* giữ text thô */ }
+                if (eventName === "error") throw new ApiError(parsed?.message || "Lượt AI không hoàn tất.", 0, parsed);
+                onEvent(eventName, parsed);
+            }
+            boundary = rest.indexOf("\n\n");
+        }
+        return rest;
+    }
+
     const write = (method) => (path, body, options = {}) => request(path, {
         ...options, method, body: body === undefined ? undefined : JSON.stringify(body)
     });
     window.restaurantApi = {
-        baseUrl, ApiError, download,
+        baseUrl, ApiError, download, streamPost,
         get: (path, options = {}) => request(path, { ...options, method: "GET" }),
         post: write("POST"), put: write("PUT"), patch: write("PATCH"),
         delete: (path, options = {}) => request(path, { ...options, method: "DELETE" })
@@ -106,12 +184,21 @@
 
     // Lấy hồ sơ thật khi mở trang; backend vẫn quyết định mọi quyền truy cập.
     const bootstrapToken = auth.getToken();
-    auth.ready = auth.isPublicPage() || !bootstrapToken ? Promise.resolve(null)
-        : window.restaurantApi.get("/users/me").then((user) => {
-            if (auth.getToken() === bootstrapToken) auth.updateUser(user);
-            return user;
-        }).catch((error) => {
-            if (error.status !== 401) window.dispatchEvent(new CustomEvent("restaurant:auth-error", { detail: error.message }));
-            return null;
-        });
+    if (!auth.isPublicPage() && !bootstrapToken) {
+        auth.redirectToLogin();
+        auth.ready = Promise.resolve(null);
+    } else {
+        auth.ready = auth.isPublicPage() || !bootstrapToken ? Promise.resolve(null)
+            : window.restaurantApi.get("/users/me").then((user) => {
+                if (auth.getToken() === bootstrapToken) {
+                    auth.updateUser(user);
+                    auth.enforcePageAccess();
+                }
+                return user;
+            }).catch((error) => {
+                if (error.status !== 401) window.dispatchEvent(new CustomEvent("restaurant:auth-error", { detail: error.message }));
+                if (auth.getToken() === bootstrapToken) auth.blockPageAccess(error.message);
+                return null;
+            });
+    }
 })();
