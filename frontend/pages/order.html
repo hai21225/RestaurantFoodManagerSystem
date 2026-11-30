@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="../css/pages/order.css?v=20261111-search-empty">
     <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261112-stitch-layout3">
     <link rel="stylesheet" href="../css/pages/preparation-timing.css?v=20261112-queue1">
+    <link rel="stylesheet" href="../css/pages/ai-assistant.css?v=20261130-menu16">
 </head>
 <body class="service-workspace service-workspace--order">
     <div class="app-shell">
@@ -102,6 +103,7 @@
                                     <span>Tìm món</span>
                                     <input type="search" id="foodSearchInput" placeholder="VD: bo, bll, tom me" autocomplete="off" autocapitalize="none" spellcheck="false">
                                 </label>
+                                <button class="ai-trigger-btn" type="button" id="openPosAiMenuBtn" data-open-ai-menu>Gợi ý món AI</button>
                             </div>
 
                         <aside class="category-panel" aria-labelledby="category-title">
@@ -225,12 +227,13 @@
     </dialog>
 
     <script src="../js/common/auth.js?v=20261117-v2fix1"></script>
-    <script src="../js/common/api.js?v=20261117-v2fix1"></script>
+    <script src="../js/common/api.js?v=20261130-chat3"></script>
     <script src="../js/common/realtime.js"></script>
     <script src="../js/common/navigation.js?v=20261112-service-nav10"></script>
     <script src="../js/common/dialogs.js"></script>
     <script src="../js/common/order-session.js?v=20261101-f67"></script>
     <script src="../js/common/preparation-timing.js?v=20261112-queue1"></script>
-    <script src="../js/pages/order.js?v=20261112-print1"></script>
+    <script src="../js/pages/order.js?v=20261130-menu16"></script>
+    <script src="../js/common/ai-conversations.js?v=20261130-chat3"></script><script src="../js/common/ai-menu-drawer.js?v=20261130-natural-restrictions"></script>
 </body>
 </html>

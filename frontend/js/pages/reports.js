@@ -62,6 +62,7 @@
         $("tabRevenuePanel").hidden = activeTab !== "revenue";
         $("tabTopDishesPanel").hidden = activeTab !== "top-dishes";
         $("tabProfitabilityPanel").hidden = activeTab !== "profitability";
+        if ($("tabAiAssistantPanel")) $("tabAiAssistantPanel").hidden = activeTab !== "ai-assistant";
     }
     function renderTopDishes() {
         const items = session.topDishes;
@@ -147,6 +148,9 @@
                 const promise = session.loadTopDishes(q, 10); render(); await promise;
             } else if (activeTab === "profitability") {
                 const promise = session.loadProfitability(q); render(); await promise;
+            } else if (activeTab === "ai-assistant") {
+                render();
+                window.restaurantAdminAi?.activate();
             }
         } catch (error) { message(error.message, true); }
         finally { render(); }

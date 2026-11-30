@@ -41,6 +41,7 @@ public sealed class ApiExceptionFilter : IExceptionFilter
 
         var (status, message) = exception switch
         {
+            BadHttpRequestException ex => (ex.StatusCode, ex.Message),
             KeyNotFoundException ex => (StatusCodes.Status404NotFound, ex.Message),
             ArgumentException ex => (StatusCodes.Status400BadRequest, ex.Message),
             UnauthorizedAccessException ex => (StatusCodes.Status403Forbidden, ex.Message),

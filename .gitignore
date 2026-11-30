@@ -496,9 +496,15 @@ $RECYCLE.BIN/
 *.swp
 
 # Local-only workspace and notes (do not push)
-.opencode/
-.tests/
-refactor/
-.antigravity/
+/.opencode/
+/.tests/
+/refactor/
+/.antigravity/
 project-structure.txt
-scripts/
+/scripts/
+/test-results/
+/tools/
+/.codex/
+/docs/
+AGENTS.md 
+

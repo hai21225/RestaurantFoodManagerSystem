@@ -1,3 +1,4 @@
+using RestaurantFoodManagerSystem.Application.Services.Order;
 using System.Data;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -1018,40 +1019,13 @@ public sealed partial class OrderService
         IReadOnlyList<PreparedOrderItem> items,
         CancellationToken ct)
     {
-        var sizeIds = items.Select(x => x.SizeId).Distinct().ToList();
-        var recipeRows = sizeIds.Count == 0
-            ? []
-            : await (
-                from recipe in _db.Recipes.AsNoTracking()
-                join ri in _db.RecipeIngredients.AsNoTracking()
-                    on recipe.RecipeId equals ri.RecipeId
-                where recipe.IsActive && sizeIds.Contains(recipe.SizeId)
-                select new { recipe.SizeId, ri.IngredientId, ri.Quanlity })
-                .ToListAsync(ct);
-
-        var ingredientsBySize = recipeRows
-            .GroupBy(x => x.SizeId)
-            .ToDictionary(g => g.Key, g => g.ToList());
-
+        var bySize = await OrderRecipeRequirements.LoadAsync(_db, items.Select(x => x.SizeId).Distinct().ToList(), ct);
         var result = new List<Dictionary<int, decimal>>(items.Count);
-
         foreach (var item in items)
         {
-            if (!ingredientsBySize.TryGetValue(item.SizeId, out var rows) || rows.Count == 0)
-            {
-                throw new InvalidOperationException(
-                    $"Food size {item.SizeId} does not have an active recipe");
-            }
-
-            var requirements = new Dictionary<int, decimal>();
-            foreach (var row in rows)
-            {
-                requirements[row.IngredientId] =
-                    requirements.GetValueOrDefault(row.IngredientId)
-                    + row.Quanlity * item.Quanlity;
-            }
-
-            result.Add(requirements);
+            if (!bySize.TryGetValue(item.SizeId, out var recipe) || recipe.Count == 0)
+                throw new InvalidOperationException($"Food size {item.SizeId} does not have an active recipe");
+            result.Add(OrderRecipeRequirements.ForQuantity(recipe, item.Quanlity));
         }
 
         return result;

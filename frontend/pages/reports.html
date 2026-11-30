@@ -8,6 +8,7 @@
 
 <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261112-stitch-layout3">
 <link rel="stylesheet" href="../css/pages/management-sahara.css?v=20261112-stitch-layout3">
+<link rel="stylesheet" href="../css/pages/ai-assistant.css?v=20261130-menu16">
 </head>
 <body class="reporting-page revenue-page service-workspace service-workspace--management">
     <div class="app-shell">
@@ -41,6 +42,7 @@
                         <button class="admin-tab is-active" type="button" role="tab" aria-selected="true" data-report-tab="revenue">Doanh thu</button>
                         <button class="admin-tab" type="button" role="tab" aria-selected="false" data-report-tab="top-dishes">Top món bán chạy</button>
                         <button class="admin-tab" type="button" role="tab" aria-selected="false" data-report-tab="profitability">Giá vốn &amp; Lợi nhuận (COGS)</button>
+                        <button class="admin-tab" type="button" role="tab" aria-selected="false" data-report-tab="ai-assistant">Trợ lý AI Phân tích</button>
                     </div>
                     <div id="tabRevenuePanel" role="tabpanel">
                     <nav class="report-section-links" aria-label="Đi đến phần báo cáo"><a href="#chartTitle">Biểu đồ ↓</a><a href="#reportDetailTitle">Bảng số liệu ↓</a></nav>
@@ -90,11 +92,78 @@
                             </table></div>
                         </section>
                     </section>
+
+                    <section id="tabAiAssistantPanel" hidden role="tabpanel" aria-labelledby="aiAssistantTitle">
+                        <details class="panel ai-config-card" id="aiConfigDetails">
+                            <summary class="ai-config-summary">
+                                <span class="ai-config-title-group">
+                                    <span id="aiAssistantTitle">Cấu hình kết nối Qwen (Kaggle / ngrok)</span>
+                                    <span id="aiConnectionBadge" class="ai-status-pill is-fallback">Đang kiểm tra…</span>
+                                </span>
+                                <span class="reporting-caption">Nhấn để mở / đóng</span>
+                            </summary>
+                            <div class="ai-config-body">
+                                <div class="ai-config-grid">
+                                    <label class="ai-config-field">
+                                        <span>URL Tunnel ngrok (OpenAI-compatible)</span>
+                                        <input id="aiBaseUrlInput" type="url" placeholder="https://xxxx.ngrok-free.app" autocomplete="off">
+                                    </label>
+                                    <label class="ai-config-field">
+                                        <span>Tên Model Qwen</span>
+                                        <input id="aiModelInput" type="text" list="aiModelList" placeholder="Qwen/Qwen2.5-7B-Instruct" autocomplete="off">
+                                        <datalist id="aiModelList"></datalist>
+                                    </label>
+                                    <label class="ai-config-field">
+                                        <span>API Key (Tuỳ chọn)</span>
+                                        <input id="aiApiKeyInput" type="password" placeholder="Không bắt buộc nếu không đặt key" autocomplete="new-password">
+                                    </label>
+                                </div>
+                                <div class="ai-config-actions">
+                                    <button class="secondary-action" type="button" id="aiPingBtn">Kiểm tra &amp; Lấy model</button>
+                                    <button class="primary-action" type="button" id="aiSaveConfigBtn">Lưu cấu hình runtime</button>
+                                    <span class="reporting-caption">Lưu ngoài Git, áp dụng tức thì không cần khởi động lại Backend.</span>
+                                </div>
+                                <p id="aiConfigMessage" class="reporting-notice" role="status" hidden></p>
+                            </div>
+                        </details>
+
+                        <div class="ai-chip-bar" id="aiSliceChips" aria-label="Chủ đề phân tích nhanh">
+                            <button type="button" class="ai-chip" data-ai-slice="overview" data-ai-prompt="Phân tích tổng quan sức khoẻ vận hành nhà hàng 7 ngày gần nhất và đề xuất hành động ưu tiên">Tổng quan 5 mảng (7 ngày)</button>
+                            <button type="button" class="ai-chip" data-ai-slice="revenue" data-ai-prompt="So sánh doanh thu, khung giờ cao điểm và cơ cấu thanh toán 7 ngày gần nhất so với kỳ trước">Doanh thu &amp; Khung giờ</button>
+                            <button type="button" class="ai-chip" data-ai-slice="menu" data-ai-prompt="Phân tích Top 8 món bán chạy, biên lợi nhuận gộp (COGS) và các món chưa phát sinh doanh số">Thực đơn &amp; Biên lãi (COGS)</button>
+                            <button type="button" class="ai-chip" data-ai-slice="inventory" data-ai-prompt="Kiểm tra tồn kho nguyên liệu và dự báo nguyên liệu nào sắp cạn hàng trong 3 ngày tới">Dự báo cạn kho</button>
+                            <button type="button" class="ai-chip" data-ai-slice="kitchen" data-ai-prompt="Đánh giá tốc độ ra món của bếp, số phiếu trễ quá 20 phút và nguyên nhân huỷ món">Tốc độ bếp &amp; Huỷ món</button>
+                            <button type="button" class="ai-chip" data-ai-slice="tables_promos" data-ai-prompt="Phân tích doanh thu theo khu vực bàn, tỷ lệ khách huỷ/no-show đặt bàn và hiệu quả khuyến mãi">Bàn, Đặt chỗ &amp; Khuyến mãi</button>
+                        </div>
+
+                        <div class="ai-workspace-grid">
+                            <section class="panel ai-chat-panel" aria-label="Hội thoại phân tích">
+                                <div class="panel-header">
+                                    <div>
+                                        <h3>Trợ lý Phân tích Sahara</h3>
+                                        <p class="reporting-caption">Hội thoại đa lượt dựa trên số liệu SQL thực tế</p>
+                                    </div>
+                                    <button class="secondary-action" type="button" id="aiClearChatBtn">Tải lại hội thoại</button>
+                                </div>
+                                <div id="aiAdminChatList" class="ai-chat-stream" aria-live="polite"></div>
+                                <div id="aiFollowUpBar" class="ai-chip-bar" hidden style="margin-bottom:0;"></div>
+                                <form id="aiAdminForm" class="ai-compose-form">
+                                    <input id="aiAdminPromptInput" type="text" maxlength="1000" placeholder="Hỏi bất kỳ về doanh thu, hôm qua, top món lãi cao, tồn kho, bếp..." autocomplete="off">
+                                    <button class="primary-action" type="submit" id="aiAdminSendBtn">Gửi phân tích</button>
+                                </form>
+                            </section>
+
+                            <div class="ai-evidence-stack">
+                                <div class="management-summary report-metrics" id="aiAdminMetrics" aria-label="Chỉ số kiểm chứng AI" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));"></div>
+                                <div id="aiAdminTables" class="ai-evidence-stack"></div>
+                            </div>
+                        </div>
+                    </section>
                 </section>
             </main>
         </div>
     </div>
-    <script src="../js/common/auth.js?v=20261117-v2fix1"></script><script src="../js/common/api.js?v=20261117-v2fix1"></script><script src="../js/common/navigation.js?v=20261112-service-nav10"></script>
-    <script src="../js/common/reporting-session.js"></script><script src="../js/pages/reports.js?v=20261112-stitch-layout3"></script>
+    <script src="../js/common/auth.js?v=20261117-v2fix1"></script><script src="../js/common/api.js?v=20261130-chat3"></script><script src="../js/common/navigation.js?v=20261112-service-nav10"></script>
+    <script src="../js/common/reporting-session.js"></script><script src="../js/common/ai-conversations.js?v=20261130-chat3"></script><script src="../js/pages/reports-ai.js?v=20261130-menu16"></script><script src="../js/pages/reports.js?v=20261112-stitch-layout3"></script>
 </body>
 </html>

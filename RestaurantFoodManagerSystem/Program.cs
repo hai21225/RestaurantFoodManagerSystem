@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
 using RestaurantFoodManagerSystem.Api.Filters;
+using RestaurantFoodManagerSystem.Infrastructure.Ai;
 using RestaurantFoodManagerSystem.Infrastructure.Auth;
 using RestaurantFoodManagerSystem.Infrastructure.Persistence;
 // GĐ8: cần cho WebApplicationFactory<Program> (test HTTP-level, mở đường cho GĐ6e).
@@ -187,6 +188,7 @@ public partial class Program {
         builder.Services.AddScoped<ReportService>();
         builder.Services.AddScoped<ReservationService>();
         builder.Services.AddScoped<CashierShiftService>();
+        builder.Services.AddAiAssistant();
         builder.Services.AddHostedService<IdempotencyCleanupService>();
         builder.Services.AddSignalR();
 

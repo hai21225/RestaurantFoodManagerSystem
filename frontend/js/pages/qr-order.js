@@ -482,6 +482,19 @@
         loadMyOrders();
     });
 
+    window.restaurantQrCart = {
+        canAdd: () => Boolean(state.qrToken) && !state.busy && state.foods.length > 0,
+        chooseSuggestedDish: async (foodId, sizeId) => {
+            if (!window.restaurantQrCart.canAdd()) return false;
+            await loadMenu();
+            if (!window.restaurantQrCart.canAdd()) return false;
+            const food = state.foods.find(entry => entry.foodId === foodId && (entry.sizes || []).some(size => size.sizeId === sizeId));
+            if (!food) return false;
+            openDishDialog(foodId);
+            return true;
+        }
+    };
+
     auth.ready.then(() => {
         loadInitialData();
     });

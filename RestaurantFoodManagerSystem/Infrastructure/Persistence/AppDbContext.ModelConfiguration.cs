@@ -9,6 +9,7 @@ namespace RestaurantFoodManagerSystem.Infrastructure.Persistence
             base.OnModelCreating(modelBuilder);
 
             var isSqlServer = Database.IsSqlServer();
+            ConfigureAiConversations(modelBuilder, isSqlServer);
             var activeFilter = isSqlServer ? "[IsActive] = 1" : "\"IsActive\" = 1";
 
             modelBuilder.Entity<Users>(entity =>
