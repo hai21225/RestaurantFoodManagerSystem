@@ -23,6 +23,7 @@
     class StaffSession {
         constructor({ api, auth, storage }) {
             this.api = api; this.auth = auth; this.storage = storage;
+            this.paged = false; this.page = 1; this.total = 0; this.filters = {}; this.summary = null; this.activeAdminIds = [];
             this.users = []; this.roles = []; this.detail = null; this.customerSummary = null; this.detailVersion = 0; this.userType = "all";
             this.loading = false; this.detailLoading = false; this.loaded = false; this.busy = false;
             this.pending = null; this.needsLogin = false;
@@ -43,9 +44,17 @@
         async load(userType = this.userType) {
             this.assertAccess(); this.loaded = false;
             this.userType = ["all", "staff", "customer"].includes(userType) ? userType : "all";
-            const usersPath = this.userType === "all" ? "/users" : `/users?userType=${encodeURIComponent(this.userType)}`;
-            const [users, roles] = await Promise.all([this.api.get(usersPath), this.loadRoles()]);
-            if (!checkUsers(users)) throw fail("Không đọc được đầy đủ danh sách nhân viên.", 502);
+            let usersPath = this.userType === "all" ? "/users" : `/users?userType=${encodeURIComponent(this.userType)}`;
+            if (this.paged) {
+                const query = new URLSearchParams({ page: String(this.page), pageSize: "10", userType: this.userType });
+                for (const [key, value] of Object.entries(this.filters)) if (value !== "" && value != null) query.set(key, value);
+                usersPath = `/users/paged?${query}`;
+            }
+            const [payload, roles] = await Promise.all([this.api.get(usersPath), this.loadRoles()]);
+            const users = this.paged ? payload.items : payload;
+            if (!checkUsers(users) || (this.paged && (!Number.isInteger(payload.total) || !Array.isArray(payload.activeAdminIds) || !payload.summary))) throw fail("Không đọc được đầy đủ danh sách nhân viên.", 502);
+            if (this.paged && !users.length && this.page > 1) { this.page = Math.max(1, Math.ceil(payload.total / 10)); return this.load(); }
+            if (this.paged) { this.total = payload.total; this.summary = payload.summary; this.activeAdminIds = payload.activeAdminIds; }
             this.users = users; this.roles = roles; this.loaded = true;
         }
         async refresh() {
@@ -73,7 +82,7 @@
             } catch (error) { if (version === this.detailVersion) throw error; return null; }
             finally { if (version === this.detailVersion) this.detailLoading = false; }
         }
-        otherAdmin(id) { return this.users.some((u) => u.userId !== id && u.isActive && u.roles.includes("Admin")); }
+        otherAdmin(id) { if (this.paged) return this.activeAdminIds.some((adminId) => adminId !== id); return this.users.some((u) => u.userId !== id && u.isActive && u.roles.includes("Admin")); }
         lockReason(user) {
             if (!user.isActive) return "";
             if (user.userId === this.auth.getUser()?.userId) return "Không thể tự khóa tài khoản đang sử dụng.";

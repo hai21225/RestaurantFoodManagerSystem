@@ -6,7 +6,7 @@
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1"><link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/components.css?v=20261109-role-review"><link rel="stylesheet" href="../css/pages/management.css">
     <link rel="stylesheet" href="../css/pages/warehouse.css?v=20261101-f6">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261112-stitch-layout3">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
     <link rel="stylesheet" href="../css/pages/warehouse-sahara.css?v=20261112-stitch-layout3">
 </head>
 <body class="warehouse-page service-workspace warehouse-sahara service-workspace--inventory">
@@ -52,7 +52,7 @@
                         <label class="field"><span class="field-label">Danh sách</span><select id="inventoryView"><option value="all">Tất cả tồn kho</option><option value="low">Cần kho xử lý</option><option value="Spoiled">Đánh dấu hỏng</option><option value="OutOfStock">Đánh dấu hết hàng</option></select></label>
                     </div>
                         <div class="stock-list-heading" aria-hidden="true"><span>Nguyên liệu</span><span>Tình trạng</span><span>Tồn ghi sổ</span><span>Đơn vị</span><span></span></div>
-                        <div id="inventoryList" class="inventory-stock-list"></div>
+                        <div id="inventoryList" class="inventory-stock-list data-list-container" tabindex="0" role="region" aria-label="Danh sách tồn kho"></div><nav class="list-pagination" aria-label="Phân trang tồn kho"><button id="stockPrev" type="button" class="secondary-action">Trang trước</button><span id="stockPage" role="status"></span><button id="stockNext" type="button" class="secondary-action">Trang sau</button></nav>
                         <p class="warehouse-list-caption">Chọn nguyên liệu để xem tồn, điều chỉnh hoặc tra lịch sử.</p>
                     </section>
                     <aside class="panel stock-detail-panel" id="stockDetailPanel" aria-labelledby="stockDetailTitle">
@@ -64,7 +64,7 @@
                     <section class="panel warehouse-panel" id="ledgerSection" role="tabpanel" aria-labelledby="ledgerTab" hidden>
                         <div class="panel-header"><h3 id="ledgerTitle">Lịch sử biến động kho</h3><span>Thời gian theo giờ Việt Nam</span></div>
                         <form id="ledgerFilters" class="warehouse-filters">
-                            <label class="field"><span>Nguyên liệu</span><select id="ledgerIngredient" name="ingredientId"><option value="">Tất cả</option></select></label>
+                            <label class="field"><span>Nguyên liệu</span><input id="ledgerIngredient" name="ingredientId" type="number" min="1" step="1" placeholder="Mã nguyên liệu, để trống xem tất cả"></label>
                             <label class="field"><span>Loại biến động</span><select name="type"><option value="">Tất cả</option><option value="Sale">Xuất cho đơn</option><option value="Purchase">Nhận hàng</option><option value="AdjustmentIn">Điều chỉnh tăng</option><option value="AdjustmentOut">Điều chỉnh giảm</option><option value="Wastage">Hao hụt</option></select></label>
                             <label class="field"><span>Nguồn chứng từ</span><select name="referenceType"><option value="">Tất cả</option><option value="Order">Đơn hàng</option><option value="PurchaseOrder">Phiếu nhập</option><option value="ManualAdjustment">Điều chỉnh tay</option></select></label>
                             <label class="field"><span>Mã chứng từ</span><input name="referenceId" type="number" min="1" step="1" placeholder="Chọn nguồn trước"></label>
@@ -72,7 +72,7 @@
                             <button class="secondary-action" type="submit">Lọc lịch sử</button>
                         </form>
                         <p class="warehouse-scroll-hint">Vuốt ngang bảng để xem đầy đủ chứng từ và lý do.</p>
-                        <div class="warehouse-table-wrap" tabindex="0" role="region" aria-label="Bảng lịch sử biến động kho, có thể cuộn ngang"><table class="warehouse-table"><thead><tr><th>Thời điểm</th><th>Nguyên liệu</th><th>Loại</th><th>Lượng</th><th>Trước → Sau</th><th>Chứng từ / Lý do</th><th>Người tạo</th></tr></thead><tbody id="ledgerRows"></tbody></table></div>
+                        <div class="warehouse-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng lịch sử biến động kho, có thể cuộn ngang"><table class="warehouse-table"><thead><tr><th>Thời điểm</th><th>Nguyên liệu</th><th>Loại</th><th>Lượng</th><th>Trước → Sau</th><th>Chứng từ / Lý do</th><th>Người tạo</th></tr></thead><tbody id="ledgerRows"></tbody></table></div>
                         <div class="warehouse-pagination"><button class="secondary-action" type="button" id="ledgerPrev">Trang trước</button><span id="ledgerPage"></span><button class="secondary-action" type="button" id="ledgerNext">Trang sau</button></div>
                     </section>
                 </section>
@@ -88,7 +88,7 @@
             <div class="dialog-actions"><button class="secondary-action" type="button" id="closeAdjust">Quay lại</button><button class="primary-action" type="submit" id="adjustSubmit">Xác nhận điều chỉnh</button></div>
         </form>
     </dialog>
-    <script src="../js/common/auth.js?v=20261117-v2fix1"></script><script src="../js/common/api.js?v=20261117-v2fix1"></script><script src="../js/common/navigation.js?v=20261112-service-nav10"></script>
-    <script src="../js/common/warehouse-session.js"></script><script src="../js/common/warehouse-ui.js"></script><script src="../js/pages/inventory.js?v=20261112-stitch-layout3"></script>
+    <script src="../js/common/auth.js?v=20261201-ten3"></script><script src="../js/common/api.js?v=20261201-ten3"></script><script src="../js/common/navigation.js?v=20261201-ten3"></script>
+    <script src="../js/common/warehouse-session.js?v=20261201-ten3"></script><script src="../js/common/warehouse-ui.js?v=20261201-ten3"></script><script src="../js/pages/inventory.js?v=20261201-ten3"></script>
 </body>
 </html>

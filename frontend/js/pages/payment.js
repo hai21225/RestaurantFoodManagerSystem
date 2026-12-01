@@ -2,6 +2,7 @@
     const { PaymentSession, methods, snapshot } = window.restaurantPayments;
     const auth = window.restaurantAuth;
     const session = new PaymentSession({ api: window.restaurantApi, auth, storage: window.sessionStorage, makeKey: () => window.crypto.randomUUID() });
+    session.pagedQueue = true;
     const $ = (id) => document.getElementById(id);
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const money = (value) => Number.isFinite(Number(value)) ? `${Number(value).toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ` : "—";
@@ -24,7 +25,9 @@
     const reads = { queue: { loaded: false, loading: false, failed: false }, ledger: { loaded: false, loading: false, failed: false } };
     const htmlCache = new Map();
     function html(id, value) { if (htmlCache.get(id) !== value) { $(id).innerHTML = value; htmlCache.set(id, value); } }
-    const tableName = (id) => session.tables.find((t) => t.tableId === id)?.tableNumber || `#${id}`;
+    const tableName = (id) => session.orders.find((o) => o.tableId === id && o.tableNumber)?.tableNumber
+        || session.tables.find((t) => t.tableId === id)?.tableNumber
+        || `#${id}`;
     const fetching = () => session.busy || session.loading || reads.queue.loading || reads.ledger.loading;
     const locked = () => fetching() || Boolean(session.pending);
     const ready = (key) => reads[key].loaded && !reads[key].loading && !reads[key].failed;
@@ -71,19 +74,21 @@
             ${tableBill ? "" : `<span class="bill-item-state">${esc(labels[i.status] || i.status)}</span>`}</li>`).join("")}</ul>`;
     }
     function renderQueue() {
+        const page = session.queuePage || 1, total = session.queueTotal ?? session.orders.length;
+        $("queuePage").textContent = `Trang ${page} / ${Math.max(1, Math.ceil(total / 10))} · ${total} đơn`;
+        $("queuePrev").disabled = locked() || !ready("queue") || page <= 1;
+        $("queueNext").disabled = locked() || !ready("queue") || page * 10 >= total;
         const term = $("billSearchInput").value.trim().toLocaleLowerCase("vi"), filter = $("queueStatus").value;
-        const orders = session.orders.filter((o) => (filter !== "ready" || ["Ready", "Completed"].includes(o.status))
-            && (filter !== "kitchen" || !["Ready", "Completed"].includes(o.status))
-            && `${tableName(o.tableId)} ORD-${o.orderId}`.toLocaleLowerCase("vi").includes(term));
-        $("billCount").textContent = ready("queue") ? `${orders.length} đơn` : "— đơn";
+        const orders = session.orders;
+        $("billCount").textContent = ready("queue") ? `${session.queueTotal ?? orders.length} đơn` : "— đơn";
         const queueStatus = ready("queue") ? "" : `<p class="empty-state${reads.queue.failed ? " is-error" : ""}" role="status">${readMessage("queue")}</p>`;
         html("billList", queueStatus + (orders.length ? orders.map((o) => `<button class="bill-button${o.orderId === session.order?.orderId ? " is-selected" : ""}"
             type="button" data-select-order="${o.orderId}"${locked() || !ready("queue") ? " disabled" : ""}>
             <div class="bill-button-top"><strong>Bàn ${esc(tableName(o.tableId))}</strong><span>${esc(labels[o.status] || o.status)}</span></div>
             <span>ORD-${o.orderId}</span><div class="bill-button-bottom"><span>${time(o.createdAt)}</span><strong>${money(o.totalAmount)}</strong></div></button>`).join("")
             : ready("queue") ? '<p class="empty-state">Không có đơn phù hợp. Mở tab Phiếu thu để xem đơn đã thanh toán.</p>' : ""));
-        const done = session.orders.filter((o) => ["Ready", "Completed"].includes(o.status)).length;
-        html("paymentSummary", [["Đơn đã xong bếp", ready("queue") ? done : "—"], ["Đơn chờ bếp", ready("queue") ? session.orders.length - done : "—"], ["Phiếu thu theo bộ lọc", ready("ledger") ? session.ledger.total : "—"], ["Bàn đang chọn", session.order ? tableName(session.order.tableId) : "—"]]
+        const done = session.queueSummary?.ready ?? session.orders.filter((o) => ["Ready", "Completed"].includes(o.status)).length;
+        html("paymentSummary", [["Đơn đã xong bếp", ready("queue") ? done : "—"], ["Đơn chờ bếp", ready("queue") ? (session.queueSummary?.kitchen ?? session.orders.length - done) : "—"], ["Phiếu thu theo bộ lọc", ready("ledger") ? session.ledger.total : "—"], ["Bàn đang chọn", session.order ? tableName(session.order.tableId) : "—"]]
             .map(([label, value]) => `<article class="payment-summary-card"><span>${label}</span><strong>${esc(value)}</strong></article>`).join(""));
     }
     function renderDetail() {
@@ -153,7 +158,7 @@
         $("closeShiftButton").disabled = locked();
         $("openShiftForm").hidden = !session.shiftLoaded || Boolean(shift);
         $("openShiftSubmit").disabled = locked();
-        $("shiftHistoryButton").disabled = fetching();
+        $("shiftHistoryButton").disabled = fetching() || session.shiftHistoryLoading;
         $("shiftSummary").hidden = !shift;
         if (shift) {
             html("shiftSummary", [
@@ -167,6 +172,10 @@
         }
     }
     function renderShiftHistory(list) {
+        const last = Math.max(1, Math.ceil(session.shiftTotal / 10));
+        $("shiftPage").textContent = `Trang ${session.shiftPage} / ${last} · ${session.shiftTotal} ca`;
+        $("shiftPrev").disabled = fetching() || session.shiftHistoryLoading || session.shiftPage <= 1;
+        $("shiftNext").disabled = fetching() || session.shiftHistoryLoading || session.shiftPage >= last;
         $("shiftHistoryBody").innerHTML = list.length ? `<table class="payment-table"><thead><tr><th>Ca</th><th>Thu ngân</th><th>Mở ca</th><th>Đóng ca</th><th>Đầu ca</th><th>Dự kiến</th><th>Thực tế</th><th>Chênh lệch</th><th>Trạng thái</th></tr></thead><tbody>${list.map((s) => `<tr><td>#${s.shiftId}</td><td>${esc(s.cashierName || `#${s.cashierUserId}`)}</td><td>${time(s.openedAt)}</td><td>${time(s.closedAt)}</td><td>${money(s.openingCash)}</td><td>${money(s.expectedCash)}</td><td>${s.actualCash != null ? money(s.actualCash) : "—"}</td><td>${s.variance != null ? money(s.variance) : "—"}</td><td>${esc(s.status === "Open" ? "Đang mở" : "Đã đóng")}</td></tr>`).join("")}</tbody></table>`
             : '<p class="empty-state">Chưa có lịch sử ca thu ngân.</p>';
     }
@@ -243,7 +252,16 @@
         $("receiptPreview").innerHTML = $("printReceipt").innerHTML;
         state.printing = true; $("receiptDialog").showModal();
     }
-    $("billSearchInput").addEventListener("input", renderQueue); $("queueStatus").addEventListener("change", renderQueue);
+    let queueTimer;
+    function applyQueueFilters() {
+        if (session.busy || session.pending) return;
+        if (fetching()) { queueTimer = setTimeout(applyQueueFilters, 100); return; }
+        session.queuePage = 1;
+        session.queueFilters = {search: $("billSearchInput").value.trim(), status: ({ready:"ready-group", kitchen:"kitchen-group"})[$("queueStatus").value] || "open"};
+        run(() => session.loadQueue());
+    }
+    for (const id of ["billSearchInput", "queueStatus"]) $(id).addEventListener("input", () => { clearTimeout(queueTimer); queueTimer = setTimeout(applyQueueFilters, 300); });
+    for (const [id, delta] of [["queuePrev", -1], ["queueNext", 1]]) $(id).addEventListener("click", () => { if (!locked() && ready("queue")) { session.queuePage += delta; run(() => session.loadQueue()); } });
     for (const [id, workspace] of [["checkoutTab", "checkout"], ["ledgerTab", "ledger"]]) {
         $(id).addEventListener("click", () => setWorkspace(workspace, { updateHash: true }));
         $(id).addEventListener("keydown", (event) => {
@@ -339,6 +357,16 @@
         renderShiftHistory(list);
         $("shiftHistoryDialog").showModal();
     }));
+    for (const [id, delta] of [["shiftPrev", -1], ["shiftNext", 1]]) {
+        $(id).addEventListener("click", () => {
+            const page = session.shiftPage + delta;
+            if (fetching() || session.shiftHistoryLoading || page < 1 || page > Math.max(1, Math.ceil(session.shiftTotal / 10))) return;
+            run(async () => {
+                const task = session.loadShiftHistory(page); renderShiftHistory(session.shifts);
+                try { await task; } finally { renderShiftHistory(session.shifts); }
+            });
+        });
+    }
     $("closeShiftHistoryButton").addEventListener("click", () => $("shiftHistoryDialog").close());
     for (const eventName of ["OrderCreated", "OrderStatusChanged", "PaymentSucceeded", "PaymentFailed", "PaymentRefunded"]) {
         window.restaurantRealtime?.on(eventName, () => {

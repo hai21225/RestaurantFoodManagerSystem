@@ -23,6 +23,12 @@ public class CategoriesController : ControllerBase
         (User.Identity?.IsAuthenticated ?? false) &&
         (User.IsInRole(AuthPolicies.Roles.Admin) || User.IsInRole(AuthPolicies.Roles.WarehouseManager));
 
+    [Authorize(Policy = AuthPolicies.WarehouseDesk)]
+    [HttpGet("paged")]
+    public Task<object> Page(CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] string? search = null, [FromQuery] bool? active = null) =>
+        _categoryService.GetPageAsync(page, pageSize, search, active, ct);
+
     [AllowAnonymous]
     [HttpGet]
     public async Task<IActionResult> GetAll(

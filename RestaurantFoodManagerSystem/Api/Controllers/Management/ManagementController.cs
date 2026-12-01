@@ -8,6 +8,26 @@ public sealed class ManagementController : ControllerBase
     // C4: trả DTO thay vì entity EF thô; giữ nguyên tên field để frontend hiện tại không phải sửa.
 
     [Authorize(Policy = AuthPolicies.WarehouseDesk)]
+    [HttpGet("ingredients/paged")]
+    public async Task<IActionResult> IngredientPage([FromServices] IngredientService service, int page = 1, int pageSize = 10,
+        string? search = null, bool? active = null, string? stockStatus = null, CancellationToken ct = default) =>
+        Ok(await service.GetPageAsync(page, pageSize, search, active, stockStatus, ct));
+
+    [Authorize(Policy = AuthPolicies.WarehouseDesk)]
+    [HttpGet("ingredients/{id:int}/usage")]
+    public async Task<IActionResult> IngredientUsage(int id, [FromServices] IngredientService service, CancellationToken ct)
+    {
+        var locked = await service.IsUnitLockedAsync(id, ct);
+        return Ok(new { locked, reason = locked ? "Nguyên liệu đã được dùng trong công thức, kho hoặc phiếu nhập." : "Chưa có tham chiếu sử dụng." });
+    }
+
+    [Authorize(Policy = AuthPolicies.WarehouseDesk)]
+    [HttpGet("recipes/catalog")]
+    public async Task<IActionResult> RecipeCatalog([FromServices] RecipeService service, int page = 1, int pageSize = 10,
+        string? search = null, int? foodId = null, string state = "configured", CancellationToken ct = default) =>
+        Ok(await service.GetCatalogPageAsync(page, pageSize, search, foodId, state, ct));
+
+    [Authorize(Policy = AuthPolicies.WarehouseDesk)]
     [HttpGet("ingredients")]
     public async Task<List<IngredientResponse>> Ingredients(
         [FromQuery] bool includeInactive,
@@ -53,6 +73,18 @@ public sealed class ManagementController : ControllerBase
         await s.SetStockStatusAsync(id, r.StockStatus, ct) ? NoContent() : NotFound();
 
     [Authorize(Policy = AuthPolicies.WarehouseDesk)]
+    [HttpGet("suppliers/paged")]
+    public async Task<IActionResult> SupplierPage([FromServices] SupplierService service, int page = 1, int pageSize = 10,
+        string? search = null, bool? active = null, CancellationToken ct = default) =>
+        Ok(await service.GetPageAsync(page, pageSize, search, active, ct));
+
+    [Authorize(Policy = AuthPolicies.WarehouseDesk)]
+    [HttpGet("purchase-orders/paged")]
+    public async Task<IActionResult> PurchasePage([FromServices] PurchaseOrderService service, int page = 1, int pageSize = 10,
+        string? search = null, string? status = null, string? month = null, CancellationToken ct = default) =>
+        Ok(await service.GetPageAsync(page, pageSize, search, status, month, ct));
+
+    [Authorize(Policy = AuthPolicies.WarehouseDesk)]
     [HttpGet("suppliers")]
     public async Task<List<SupplierResponse>> Suppliers(
         [FromQuery] bool includeInactive,
@@ -87,6 +119,12 @@ public sealed class ManagementController : ControllerBase
     [HttpPatch("suppliers/{id:int}/active")]
     public async Task<IActionResult> SetSupplierActive(int id, UpdateActiveRequest r, [FromServices] SupplierService s, CancellationToken ct) =>
         await s.SetActiveAsync(id, r.IsActive, ct) ? NoContent() : NotFound();
+
+    [Authorize(Policy = AuthPolicies.WarehouseDesk)]
+    [HttpGet("inventory/paged")]
+    public async Task<IActionResult> InventoryPage([FromServices] InventoryService service, int page = 1, int pageSize = 10,
+        string? search = null, string view = "all", CancellationToken ct = default) =>
+        Ok(await service.GetPageAsync(page, pageSize, search, view, ct));
 
     [Authorize(Policy = AuthPolicies.WarehouseDesk)]
     [HttpGet("inventory")]
@@ -157,6 +195,17 @@ public sealed class ManagementController : ControllerBase
         Ok(RestaurantSettingsResponse.From(await s.UpdateAsync(r, ct)));
 
     // --- Khuyến mãi => AdminOnly ---
+
+    [Authorize(Policy = AuthPolicies.AdminOnly)]
+    [HttpGet("promotions/paged")]
+    public Task<object> PromotionPage([FromServices] PromotionService s, CancellationToken ct,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 10, [FromQuery] string? search = null, [FromQuery] bool? active = null) =>
+        s.GetPageAsync(page, pageSize, search, active, ct);
+
+    [Authorize(Policy = AuthPolicies.AdminOnly)]
+    [HttpGet("promotions/size-lookup")]
+    public Task<object> PromotionSizeLookup([FromServices] FoodSizeService s, CancellationToken ct) => s.GetTargetLookupAsync(ct);
+
 
     [Authorize(Policy = AuthPolicies.AdminOnly)]
     [HttpGet("promotions")]
@@ -299,6 +348,18 @@ public sealed class ManagementController : ControllerBase
         [FromServices] KitchenService s,
         CancellationToken ct) =>
         await s.GetOrdersAsync(ct, status, since, page, pageSize);
+
+    [Authorize(Policy = AuthPolicies.KitchenDesk)]
+    [HttpGet("kitchen/queue")]
+    public Task<object> KitchenQueue([FromServices] KitchenService s, CancellationToken ct,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 10, [FromQuery] string? search = null,
+        [FromQuery] string? priority = null, [FromQuery] string? sort = null) =>
+        s.GetQueueAsync(page, pageSize, search, priority, sort, ct);
+
+    [Authorize(Policy = AuthPolicies.KitchenDesk)]
+    [HttpGet("kitchen/orders/{id:int}")]
+    public async Task<IActionResult> KitchenTicket(int id, [FromServices] KitchenService s, CancellationToken ct) =>
+        await s.GetTicketAsync(id, ct) is { } ticket ? Ok(ticket) : NotFound();
 
     [Authorize(Policy = AuthPolicies.KitchenDesk)]
     [HttpGet("kitchen/orders/{id:int}/items")]

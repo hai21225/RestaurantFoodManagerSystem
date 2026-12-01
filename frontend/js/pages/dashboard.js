@@ -1,6 +1,6 @@
 (function () {
     const auth = window.restaurantAuth;
-    const session = new window.restaurantReporting.ReportingSession({ api: window.restaurantApi, auth });
+    const session = new window.restaurantReporting.ReportingSession({ api: window.restaurantApi, auth, paged: true });
     const $ = (id) => document.getElementById(id);
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const money = (value) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ`;
@@ -24,6 +24,11 @@
         if (!renderAccess()) return;
         const data = session.summary;
         $("refreshDashboard").disabled = session.dashboardLoading;
+        const tableTotal = session.tableTotal || 0;
+        const tableLast = Math.max(1, Math.ceil(tableTotal / 10));
+        if ($("dashboardTablePage")) $("dashboardTablePage").textContent = data ? `Trang ${session.tablePage} / ${tableLast} · ${tableTotal} bàn · 10 mục/trang` : "—";
+        if ($("dashboardTablePrev")) $("dashboardTablePrev").disabled = !data || session.dashboardLoading || session.tablesLoading || session.tablePage <= 1;
+        if ($("dashboardTableNext")) $("dashboardTableNext").disabled = !data || session.dashboardLoading || session.tablesLoading || session.tablePage * 10 >= tableTotal;
         $("dashboardUpdated").textContent = data ? `Ngày kinh doanh ${data.businessDate} · Cập nhật ${time(data.generatedAt)} · Giờ Việt Nam` : "";
         $("dashboardEmpty").hidden = !data || data.paidOrderCountToday !== 0;
         $("dashboardEmpty").innerHTML = data && data.paidOrderCountToday === 0
@@ -73,6 +78,16 @@
         finally { render(); }
     }
     $("refreshDashboard").addEventListener("click", load);
+    for (const [id, delta] of [["dashboardTablePrev", -1], ["dashboardTableNext", 1]]) {
+        $(id)?.addEventListener("click", async () => {
+            if (session.dashboardLoading || session.tablesLoading) return;
+            const next = session.tablePage + delta;
+            if (next < 1 || (next - 1) * 10 >= session.tableTotal) return;
+            try { const promise = session.loadDashboardTables(next); render(); await promise; }
+            catch (_) { /* tableError được hiển thị trong #tableMap */ }
+            finally { render(); }
+        });
+    }
     $("createOrderButton").addEventListener("click", () => { window.location.href = "pages/tables.html"; });
     document.querySelectorAll("[data-filter]").forEach((button) => button.addEventListener("click", () => {
         filter = button.dataset.filter; document.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("is-active", b === button)); render();

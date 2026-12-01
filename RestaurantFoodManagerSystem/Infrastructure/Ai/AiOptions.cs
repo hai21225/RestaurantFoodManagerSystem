@@ -8,7 +8,7 @@ namespace RestaurantFoodManagerSystem.Infrastructure.Ai;
 public sealed class AiOptions
 {
     public const string SectionName = "Ai";
-    public const string DefaultModel = "Qwen/Qwen2.5-7B-Instruct";
+    public const string DefaultModel = "Qwen/Qwen3.8-27B";
 
     public string BaseUrl { get; set; } = string.Empty;
     public string Model { get; set; } = DefaultModel;

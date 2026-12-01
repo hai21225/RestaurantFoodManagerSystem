@@ -70,3 +70,29 @@ test('Lưu bàn không thay đổi chỉ đọc đối chiếu, không PUT rồi
  x.api.get=async p=>p.startsWith('/table-areas')?[]:[copy(table)];await x.s.refresh();const result=await x.s.command('update',5,{tableNumber:'05',capacity:4,areaId:''},snapshot(x.s.items[0]));
  assert.equal(result.unchanged,true);assert.ok(!x.calls.some(c=>c[0]==='put'));assert.equal(x.s.pending,null);
 });
+
+
+test('paged promotion list does not fan out food and size lookups until target form opens',async()=>{
+ const x=setup('promotions');x.s.paged=true;
+ x.api.get=async p=>{x.calls.push(['get',p]);if(p.startsWith('/management/promotions/paged?'))return {items:[{id:1,name:'KM',isActive:true}],total:25};if(p==='/management/promotions/size-lookup')return [{sizeId:4,isActive:true,foodIsActive:true}];if(p.startsWith('/categories'))return [];throw new Error(p);};
+ await x.s.refresh();assert.equal(x.calls.length,1);assert.equal(x.s.total,25);
+ assert.equal(x.calls[0][1],'/management/promotions/paged?page=1&pageSize=10&active=true');
+ await x.s.loadTargetLookups();assert.equal(x.calls.length,3);assert.equal(x.s.lookups.sizes[0].sizeId,4);
+});
+
+
+test('size administration reads bounded food lookup and retains a selection outside the lookup page',async()=>{
+ const x=setup('sizes');x.s.paged=true;x.s.foodId=99;
+ x.api.get=async p=>{x.calls.push(['get',p]);if(p.startsWith('/foods/paged?'))return {items:[{foodId:1,isActive:true}]};if(p==='/foods/99')return {foodId:99,isActive:true};if(p.startsWith('/foods/99/sizes/paged?'))return {items:[{sizeId:3,sizeName:'M',isActive:true}],total:1};throw new Error(p);};
+ await x.s.refresh();assert.equal(x.s.foodId,99);assert.equal(x.s.items[0].sizeId,3);
+ assert.equal(x.s.lookups.foods.length,2);assert.equal(x.calls.some(c=>c[1]==='/foods?includeInactive=true'),false);
+});
+
+
+test('table administration requests ten rows and preserves area lookups for edit guards',async()=>{
+ const x=setup('tables');x.s.paged=true;x.s.page=2;x.s.filters={search:'B',active:true};
+ x.api.get=async p=>{x.calls.push(['get',p]);if(p.startsWith('/table-areas'))return [{areaId:3,isActive:true}];if(p.startsWith('/restaurant-tables/paged?'))return {items:[{tableId:15,tableNumber:'B15',areaId:3,isActive:true}],total:19};throw new Error(p);};
+ await x.s.refresh();assert.equal(x.s.total,19);assert.equal(x.s.items[0].tableId,15);assert.equal(x.s.lookups.areas[0].areaId,3);
+ assert.equal(x.calls.some(c=>c[1]==='/restaurant-tables/paged?page=2&pageSize=10&search=B&active=true'),true);
+ assert.equal(x.calls.some(c=>c[1]==='/restaurant-tables?includeInactive=true'),false);
+});

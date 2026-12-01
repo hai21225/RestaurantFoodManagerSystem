@@ -24,6 +24,7 @@
     };
 
     const state = {
+        page: 1, total: 0, loading: false, readFailed: false,
         tables: [],
         areas: [],
         myReservations: [],
@@ -95,7 +96,7 @@
 
     function renderMyReservations() {
         const list = state.myReservations;
-        $("#myReservationCount").textContent = `${list.length} lịch đặt`;
+        $("#myReservationCount").textContent = `${state.total} lịch đặt`;
         if (!list.length) {
             $("#myReservationsList").innerHTML = '<p class="v2-notice">Bạn chưa có lịch đặt bàn nào.</p>';
             return;
@@ -122,8 +123,8 @@
                     ${r.cancelReason ? `<span>Lý do hủy: ${esc(r.cancelReason)}</span>` : ""}
                 </div>
                 <div class="v2-actions-row">
-                    ${canPayMomo ? `<button class="primary-action" type="button" data-action="momo" data-id="${r.reservationId}" ${state.busy ? "disabled" : ""}>Đặt cọc MoMo</button>` : ""}
-                    ${canCancel ? `<button class="secondary-action" type="button" data-action="cancel" data-id="${r.reservationId}" ${state.busy ? "disabled" : ""}>Hủy lịch</button>` : ""}
+                    ${canPayMomo ? `<button class="primary-action" type="button" data-action="momo" data-id="${r.reservationId}" ${state.busy || state.loading || state.readFailed ? "disabled" : ""}>Đặt cọc MoMo</button>` : ""}
+                    ${canCancel ? `<button class="secondary-action" type="button" data-action="cancel" data-id="${r.reservationId}" ${state.busy || state.loading || state.readFailed ? "disabled" : ""}>Hủy lịch</button>` : ""}
                 </div>
             </article>`;
         }).join("");
@@ -131,7 +132,7 @@
 
     function renderStaffReservations() {
         const list = state.staffReservations;
-        $("#staffReservationCount").textContent = `${list.length} lịch đặt`;
+        $("#staffReservationCount").textContent = `${state.total} lịch đặt`;
         if (!list.length) {
             $("#staffReservationsList").innerHTML = '<p class="v2-notice">Không có lịch đặt bàn nào phù hợp bộ lọc.</p>';
             return;
@@ -143,7 +144,7 @@
             const depText = depositLabels[r.depositStatus] || r.depositStatus;
             const actions = [];
             if (canOperate && r.status === "Pending") {
-                actions.push(`<button class="primary-action" type="button" data-action="confirm" data-id="${r.reservationId}" ${state.busy ? "disabled" : ""}>Xác nhận</button>`);
+                actions.push(`<button class="primary-action" type="button" data-action="confirm" data-id="${r.reservationId}" ${state.busy || state.loading || state.readFailed ? "disabled" : ""}>Xác nhận</button>`);
             }
             if (canOperate && ["Pending", "Confirmed"].includes(r.status)) {
                 const isOverdue = Boolean(r.isOverdue) || (r.reservedTo ? Date.now() > new Date(r.reservedTo).getTime() : false);
@@ -151,12 +152,12 @@
                 const noShowTitle = !isOverdue
                     ? "Chưa quá giờ hẹn, chưa thể đánh dấu không đến / trả bàn"
                     : "Đánh dấu khách không đến và trả bàn";
-                actions.push(`<button class="primary-action" type="button" data-action="seat" data-id="${r.reservationId}" ${state.busy ? "disabled" : ""}>Nhận bàn</button>`);
+                actions.push(`<button class="primary-action" type="button" data-action="seat" data-id="${r.reservationId}" ${state.busy || state.loading || state.readFailed ? "disabled" : ""}>Nhận bàn</button>`);
                 actions.push(`<button class="secondary-action" type="button" data-action="no-show" data-id="${r.reservationId}" ${noShowDisabled ? "disabled" : ""} title="${esc(noShowTitle)}">Khách không đến / Trả bàn</button>`);
-                actions.push(`<button class="secondary-action" type="button" data-action="cancel" data-id="${r.reservationId}" ${state.busy ? "disabled" : ""}>Hủy</button>`);
+                actions.push(`<button class="secondary-action" type="button" data-action="cancel" data-id="${r.reservationId}" ${state.busy || state.loading || state.readFailed ? "disabled" : ""}>Hủy</button>`);
             }
             if (canCashier && r.depositAmount > 0 && r.depositStatus === "Pending" && ["Pending", "Confirmed"].includes(r.status)) {
-                actions.push(`<button class="secondary-action" type="button" data-action="deposit-confirm" data-id="${r.reservationId}" ${state.busy ? "disabled" : ""}>Xác nhận đã thu cọc</button>`);
+                actions.push(`<button class="secondary-action" type="button" data-action="deposit-confirm" data-id="${r.reservationId}" ${state.busy || state.loading || state.readFailed ? "disabled" : ""}>Xác nhận đã thu cọc</button>`);
             }
             const notOverdueNote = canOperate && ["Pending", "Confirmed"].includes(r.status) && !(Boolean(r.isOverdue) || (r.reservedTo ? Date.now() > new Date(r.reservedTo).getTime() : false))
                 ? `<div class="v2-res-meta" style="font-size:12px;">Nút "Khách không đến / Trả bàn" chỉ mở sau khi quá giờ hẹn (${formatTime(r.reservedTo)}).</div>`
@@ -187,11 +188,12 @@
         const [areas, tables, myRes] = await Promise.all([
             api.get("/public/table-areas").catch(() => []),
             api.get("/public/tables"),
-            api.get("/reservations/my")
+            api.get(`/reservations/my/paged?page=${state.page}&pageSize=10&upcoming=${$("#myReservationScope").value === "upcoming"}`)
         ]);
         state.areas = Array.isArray(areas) ? areas : [];
         state.tables = Array.isArray(tables) ? tables : [];
-        state.myReservations = Array.isArray(myRes) ? myRes : [];
+        if (!Array.isArray(myRes.items) || !Number.isInteger(myRes.total)) throw new Error("Không đọc được trang lịch đặt.");
+        state.myReservations = myRes.items; state.total = myRes.total;
 
         $("#bookArea").innerHTML = ['<option value="all">Tất cả khu vực</option>']
             .concat(state.areas.map((a) => `<option value="${esc(a.tableAreaId ?? a.areaId)}">${esc(a.name || a.areaName)}</option>`)).join("");
@@ -200,18 +202,28 @@
     }
 
     async function loadStaffData() {
-        const params = new URLSearchParams();
+        const params = new URLSearchParams({page: String(state.page), pageSize: "10", search: $("#reservationSearch").value.trim()});
         const dateVal = $("#filterDate").value;
         const statusVal = $("#filterStatus").value;
         if (dateVal) params.set("date", dateVal);
         if (statusVal) params.set("status", statusVal);
         const query = params.toString() ? `?${params.toString()}` : "";
-        const data = await api.get(`/reservations${query}`);
-        state.staffReservations = Array.isArray(data) ? data : [];
+        const data = await api.get(`/reservations/paged${query}`);
+        if (!Array.isArray(data.items) || !Number.isInteger(data.total)) throw new Error("Không đọc được trang lịch đặt.");
+        state.staffReservations = data.items; state.total = data.total;
         renderStaffReservations();
     }
 
+    function renderPager() {
+        for (const prefix of ["myReservation", "staffReservation"]) {
+            $("#" + prefix + "Page").textContent = `Trang ${state.page} / ${Math.max(1, Math.ceil(state.total / 10))} · ${state.total} lịch đặt`;
+            $("#" + prefix + "Prev").disabled = state.busy || state.loading || state.readFailed || state.page <= 1;
+            $("#" + prefix + "Next").disabled = state.busy || state.loading || state.readFailed || state.page * 10 >= state.total;
+        }
+    }
     async function refresh() {
+        if (state.loading) return;
+        state.loading = true; state.readFailed = false; renderPager();
         try {
             if (isStaff()) {
                 await loadStaffData();
@@ -219,7 +231,15 @@
                 await loadCustomerData();
             }
         } catch (error) {
+            state.readFailed = true;
             showNotice(error.message || "Không thể tải danh sách đặt bàn.", "error");
+        } finally {
+            state.loading = false;
+            if (isStaff()) renderStaffReservations(); else renderMyReservations();
+            renderPager();
+            if (!state.readFailed && state.page > Math.max(1, Math.ceil(state.total / 10))) {
+                state.page = Math.max(1, Math.ceil(state.total / 10)); refresh();
+            }
         }
     }
 
@@ -262,7 +282,7 @@
         } catch (error) {
             showNotice(error.message || "Thao tác không thành công.", "error");
         } finally {
-            state.busy = false;
+            state.busy = false; renderPager();
             await refresh();
         }
     }
@@ -270,8 +290,8 @@
     $("#bookArea").addEventListener("change", renderTableOptions);
     $("#refreshMyBtn").addEventListener("click", () => refresh());
     $("#refreshStaffBtn").addEventListener("click", () => refresh());
-    $("#filterDate").addEventListener("change", () => refresh());
-    $("#filterStatus").addEventListener("change", () => refresh());
+    $("#filterDate").addEventListener("change", scheduleFilterChange);
+    $("#filterStatus").addEventListener("change", scheduleFilterChange);
     $("#closeMomoDialogBtn").addEventListener("click", () => $("#momoDepositDialog").close());
 
     $("#bookingForm").addEventListener("submit", (event) => {
@@ -311,6 +331,7 @@
     });
 
     async function handleListClick(event) {
+        if (state.loading || state.readFailed) return;
         const btn = event.target.closest("[data-action]");
         if (!btn || state.busy) return;
         const id = Number(btn.dataset.id);
@@ -363,6 +384,20 @@
         }
     }
 
+    for (const prefix of ["myReservation", "staffReservation"]) for (const [suffix, delta] of [["Prev", -1], ["Next", 1]]) $("#" + prefix + suffix).addEventListener("click", () => {
+        if (!state.busy && !state.loading) { state.page += delta; refresh(); }
+    });
+    $("#myReservationScope").addEventListener("change", () => { state.page = 1; refresh(); });
+    let searchTimer;
+    function scheduleFilterChange() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(function applySearch() {
+            if (state.busy) return;
+            if (state.loading) { searchTimer = setTimeout(applySearch, 100); return; }
+            state.page = 1; refresh();
+        }, 300);
+    }
+    $("#reservationSearch").addEventListener("input", scheduleFilterChange);
     $("#myReservationsList").addEventListener("click", handleListClick);
     $("#staffReservationsList").addEventListener("click", handleListClick);
 

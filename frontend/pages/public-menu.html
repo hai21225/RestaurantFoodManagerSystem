@@ -6,13 +6,13 @@
     <title>Thực đơn &amp; Bàn trống - Restaurant Food Manager</title>
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261112-stitch-layout3">
-    <link rel="stylesheet" href="../css/pages/v2-customer.css?v=20261117-v2fix1">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
+    <link rel="stylesheet" href="../css/pages/v2-customer.css?v=20261201-ui1">
     <link rel="stylesheet" href="../css/pages/ai-assistant.css?v=20261130-menu16">
-    <script src="../js/common/auth.js?v=20261117-v2fix1" defer></script>
-    <script src="../js/common/api.js?v=20261130-chat3" defer></script>
-    <script src="../js/pages/public-menu.js?v=20261117-v2fix1" defer></script>
-    <script src="../js/common/ai-conversations.js?v=20261130-chat3" defer></script><script src="../js/common/ai-menu-drawer.js?v=20261130-natural-restrictions" defer></script>
+    <script src="../js/common/auth.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/api.js?v=20261201-ten3" defer></script>
+    <script src="../js/pages/public-menu.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/ai-conversations.js?v=20261201-ten3" defer></script><script src="../js/common/ai-menu-drawer.js?v=20261201-ten3" defer></script>
 </head>
 <body class="service-workspace service-workspace--public-menu">
     <div class="v2-public-shell">
@@ -35,6 +35,7 @@
                 <div class="panel-header">
                     <h2 id="promoHeading">Khuyến mãi đang áp dụng</h2>
                 </div>
+                <nav class="list-pagination" id="promoPager" aria-label="Phân trang khuyến mãi"><button id="promoPrev" class="secondary-action" type="button">Trang trước</button><span id="promoPage" role="status"></span><button id="promoNext" class="secondary-action" type="button">Trang sau</button></nav>
                 <div id="promoBanner" class="v2-promo-banner"></div>
             </section>
 
@@ -56,7 +57,7 @@
                     </div>
 
                     <div id="categoryTabs" class="v2-pill-list" role="tablist" aria-label="Danh mục món"></div>
-                    <div id="menuGrid" class="v2-menu-grid"></div>
+                    <nav class="list-pagination" aria-label="Phân trang thực đơn"><button id="menuPrev" class="secondary-action" type="button">Trang trước</button><span id="menuPage" role="status"></span><button id="menuNext" class="secondary-action" type="button">Trang sau</button></nav><div id="menuGrid" class="v2-menu-grid data-list-container" tabindex="0" role="region" aria-label="Danh sách món trong thực đơn"></div>
                 </section>
 
                 <aside class="panel" aria-labelledby="tablesHeading">
@@ -74,7 +75,8 @@
                         </select>
                     </div>
 
-                    <div id="publicTableList" class="v2-table-list"></div>
+                    <nav class="list-pagination" aria-label="Phân trang bàn trống"><button id="publicTablePrev" class="secondary-action" type="button">Trang trước</button><span id="publicTablePage" role="status"></span><button id="publicTableNext" class="secondary-action" type="button">Trang sau</button></nav>
+                    <div id="publicTableList" class="v2-table-list data-list-container" tabindex="0" role="region" aria-label="Danh sách bàn trống"></div>
 
                     <div class="v2-actions-row" style="margin-top: 16px;">
                         <a class="primary-action" href="register.html" id="reserveCtaLink">Đăng ký đặt bàn</a>

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const context = vm.createContext({ window: {} });
+const context = vm.createContext({ window: {}, URLSearchParams });
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/common/kitchen-session.js'), 'utf8'), context);
 const { KitchenSession, snapshot } = context.window.restaurantKitchen;
 const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -181,4 +181,22 @@ test('phiếu vừa hủy rời danh sách mở vẫn đọc được lý do tro
     assert.equal(b.session.tickets.length,0);
     assert.equal(b.session.receipt.status,'Cancelled');
     assert.equal(b.session.receipt.items[0].cancelReason,'Nguyên liệu hỏng');
+});
+
+
+test('paged queue bounds hydration and reads focused ticket by ID instead of all history', async () => {
+    const b = setup(); b.session.paged = true; b.session.page = 2;
+    b.server.get = (url) => {
+        if (url.startsWith('/management/kitchen/queue?')) return {items: [], total: 25};
+        if (url === '/management/kitchen/orders/10') return b.server.tickets[0];
+        if (url.endsWith('/items')) return b.server.items;
+        if (url === '/orders/42') return b.server.order;
+        throw new Error(`unexpected ${url}`);
+    };
+    await b.session.load(10);
+    assert.equal(b.session.total,25);
+    assert.equal(b.session.tickets.length,0);
+    assert.equal(b.session.receipt.kitchenOrderId,10);
+    assert.equal(b.requests[0].url,'/management/kitchen/queue?page=2&pageSize=10');
+    assert.equal(b.requests.some(r => r.url === '/management/kitchen/orders'),false);
 });

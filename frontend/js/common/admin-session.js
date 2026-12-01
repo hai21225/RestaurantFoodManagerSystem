@@ -80,6 +80,7 @@
     class AdminSession extends WriteGuard {
         constructor(options) {
             super({ ...options, key: "restaurant.adminPending" });
+            this.paged = options.paged === true; this.page = 1; this.total = 0; this.foodSearch = ""; this.filters = { active: true };
             this.module = "categories"; this.foodId = null; this.items = []; this.lookups = {}; this.loaded = false; this.loading = false;
             if (Object.prototype.hasOwnProperty.call(definitions, this.pending?.context?.module)) { this.module = this.pending.context.module; this.foodId = this.pending.context.foodId; }
         }
@@ -88,11 +89,47 @@
             if (!Object.prototype.hasOwnProperty.call(definitions, module) || !this.auth.hasRole(...definitions[module].roles)) throw fail("Bạn không có quyền quản lý mục này.", 403);
         }
         path() { return this.definition.food ? `/foods/${this.foodId}/${this.module === "links" ? "toppings" : "sizes"}` : this.definition.path; }
+        isPaged() { return this.paged && !this.definition.singleton; }
+        async loadLinkLookups() {
+            const [toppings, assigned] = await Promise.all([this.api.get("/toppings?includeInactive=true"), this.api.get(`/foods/${this.foodId}/toppings`)]);
+            if (!Array.isArray(toppings) || !Array.isArray(assigned)) throw fail("Không đọc được topping của món.", 502);
+            this.lookups.toppings = toppings;
+            this.lookups.assignedToppingIds = assigned.map(x => x.toppingId);
+        }
+        async loadTargetLookups() {
+            const [sizes, categories] = await Promise.all([this.api.get("/management/promotions/size-lookup"), this.api.get("/categories?includeInactive=true")]);
+            if (!Array.isArray(sizes) || !Array.isArray(categories)) throw fail("Không đọc được phạm vi khuyến mãi.", 502);
+            this.lookups.sizes = sizes; this.lookups.categories = categories;
+        }
         async load() {
             this.assertAccess(); this.loaded = false;
             const api = this.api, module = this.module, lookups = {};
-            if (["sizes", "links", "promotions"].includes(module)) lookups.foods = await api.get("/foods?includeInactive=true");
+            if (this.paged && this.definition.food) {
+                const params = new URLSearchParams({ page: 1, pageSize: 10, status: "all", search: this.foodSearch });
+                const data = await api.get(`/foods/paged?${params}`);
+                if (!Array.isArray(data?.items)) throw fail("Không đọc được danh sách chọn món.", 502);
+                lookups.foods = data.items;
+                if (id(this.foodId) && !lookups.foods.some(f => f.foodId === Number(this.foodId))) {
+                    try { lookups.foods.push(await api.get(`/foods/${this.foodId}`)); }
+                    catch (error) { if (error.status !== 404) throw error; this.foodId = null; }
+                }
+            } else if (!this.paged && ["sizes", "links", "promotions"].includes(module)) lookups.foods = await api.get("/foods?includeInactive=true");
             if (this.definition.food && !id(this.foodId)) this.foodId = lookups.foods.find((f) => f.isActive)?.foodId || lookups.foods[0]?.foodId || null;
+            if (this.isPaged()) {
+                const params = new URLSearchParams({ page: this.page, pageSize: 10 });
+                for (const [key, value] of Object.entries(this.filters)) if (value !== "" && value != null) params.set(key, value);
+                if (this.definition.food && !id(this.foodId)) { this.items = []; this.total = 0; this.lookups = lookups; this.loaded = true; return; }
+                if (module === "tables") lookups.areas = await api.get("/table-areas?includeInactive=true");
+                let data = await api.get(`${this.path()}/paged?${params}`);
+                if (!Array.isArray(data?.items)) throw fail("Dữ liệu máy chủ chưa đầy đủ.", 502);
+                const last = Math.max(1, Math.ceil(data.total / 10));
+                if (this.page > last) {
+                    this.page = last; params.set("page", last);
+                    data = await api.get(`${this.path()}/paged?${params}`);
+                    if (!Array.isArray(data?.items)) throw fail("Dữ liệu máy chủ chưa đầy đủ.", 502);
+                }
+                this.items = data.items; this.total = data.total; this.lookups = lookups; this.loaded = true; return;
+            }
             if (module === "links") lookups.toppings = await api.get("/toppings?includeInactive=true");
             if (["tables", "promotions"].includes(module)) lookups[module === "tables" ? "areas" : "categories"] = await api.get(module === "tables" ? "/table-areas?includeInactive=true" : "/categories?includeInactive=true");
             if (module === "promotions") {
@@ -161,11 +198,13 @@
                     const food = this.lookups.foods.find((x) => x.foodId === Number(this.foodId));
                     if (action !== "delete" && !food?.isActive) throw fail("Món đã ngừng sử dụng.");
                 }
+                if (this.paged && module === "links" && action === "create") await this.loadLinkLookups();
                 if (module === "links" && action === "create" && !this.lookups.toppings.some((x) => x.toppingId === body.toppingId && x.isActive)) throw fail("Topping không còn hoạt động.");
                 if (module === "tables" && body.areaId && !this.lookups.areas.some((x) => x.areaId === body.areaId && (x.isActive || x.areaId === current.areaId))) throw fail("Khu vực không còn hoạt động.");
                 if (module === "categories" && action === "update") body.isActive = current.isActive;
                 if (module === "tables" && body.tableNumber === current.tableNumber && body.capacity === current.capacity && body.areaId === (current.areaId ?? null)) return false;
                 if (action === "targets") {
+                    if (this.paged) await this.loadTargetLookups();
                     if (body.sizeIds.some((v) => !this.lookups.sizes.some((s) => s.sizeId === v && s.isActive && s.foodIsActive)) || body.categoryIds.some((v) => !this.lookups.categories.some((c) => c.id === v && c.isActive))) throw fail("Phạm vi có món/kích cỡ/danh mục đã ngừng dùng.");
                 }
             }, () => {

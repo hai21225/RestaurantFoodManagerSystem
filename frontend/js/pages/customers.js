@@ -2,6 +2,7 @@
     const { StaffSession, snapshot } = window.restaurantStaff;
     const auth = window.restaurantAuth, session = new StaffSession({ api: window.restaurantApi, auth, storage: window.sessionStorage });
     session.userType = "customer";
+    session.paged = true;
     const $ = (id) => document.getElementById(id);
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const locked = () => session.busy || session.loading || session.detailLoading || !!session.pending || !session.loaded;
@@ -56,7 +57,13 @@
             ${reason ? `<p class="staff-caption">${esc(reason)}</p>` : ""}`;
     }
 
+    function renderPager() {
+        $("staffPage").textContent = `Trang ${session.page} / ${Math.max(1, Math.ceil(session.total / 10))} · ${session.total} người · 10 mục/trang`;
+        $("staffPrev").disabled = locked() || session.page <= 1;
+        $("staffNext").disabled = locked() || session.page * 10 >= session.total;
+    }
     function render() {
+        renderPager();
         const allowed = session.hasAccess(); $("staffContent").hidden = !allowed; $("staffAccess").hidden = allowed; if (!allowed) return;
         $("staffRefresh").disabled = session.busy || session.loading || session.detailLoading;
         $("customerDetailClose").disabled = session.busy;
@@ -76,13 +83,13 @@
             $("customerDetail").innerHTML = '<p class="staff-empty">Tải lại danh sách trước khi quản lý khách hàng.</p>'; return;
         }
         $("staffSummary").innerHTML = [
-            ["Tổng khách hàng", session.users.length],
-            ["Đang hoạt động", session.users.filter((u) => u.isActive).length],
-            ["Tạm khóa", session.users.filter((u) => !u.isActive).length]
+            ["Tổng khách hàng", session.summary.total],
+            ["Đang hoạt động", session.summary.active],
+            ["Tạm khóa", session.summary.inactive]
         ].map(([name, count]) => `<article><span>${name}</span><strong>${count}</strong></article>`).join("");
         const query = $("customerSearch").value.trim().toLocaleLowerCase("vi"), state = $("customerStatusFilter").value;
-        const users = session.users.filter((u) => `${u.fullName} ${u.userName} ${u.email} ${u.phone}`.toLocaleLowerCase("vi").includes(query) && (state === "all" || u.isActive === (state === "active")));
-        $("customerCount").textContent = `${users.length} người`;
+        const users = session.users;
+        $("customerCount").textContent = `${session.total} người theo bộ lọc`;
         $("customerList").innerHTML = users.length ? users.map((u) => {
             const name = u.fullName || u.userName;
             const initials = name.trim().split(/\s+/).filter(Boolean).slice(-2).map((part) => part[0]).join("").toLocaleUpperCase("vi");
@@ -151,13 +158,26 @@
     $("staffReview").addEventListener("click", () => run(async () => { const done = await session.reviewPending(); message(done ? "Đã đối chiếu thao tác có phản hồi thành công." : "Đã tải danh sách mới. Kiểm tra tài khoản trước khi mở khóa."); }));
     $("staffAcknowledge").addEventListener("click", () => confirm("Đã đối chiếu xong?", "Chỉ mở khóa sau khi đối chiếu. Không có API đọc mật khẩu; kiểm tra kết quả đặt lại trước khi thực hiện thao tác khác. Xác nhận không gửi lại yêu cầu ghi.", () => session.acknowledgeReview()));
     $("customerFilters").addEventListener("submit", (event) => event.preventDefault());
-    for (const id of ["customerSearch", "customerStatusFilter"]) $(id).addEventListener("input", render);
+    let filterTimer;
+    for (const id of ["customerSearch", "customerStatusFilter"]) $(id).addEventListener("input", () => {
+        clearTimeout(filterTimer);
+        filterTimer = setTimeout(function applyFilters() {
+            if (session.busy || session.pending) return;
+            if (session.loading) { filterTimer = setTimeout(applyFilters, 100); return; }
+            session.page = 1;
+            const status = $("customerStatusFilter").value;
+            session.filters = { search: $("customerSearch").value.trim(), isActive: status === "all" ? "" : String(status === "active") };
+
+            run(() => session.refresh());
+        }, 300);
+    });
+    for (const [id, delta] of [["staffPrev", -1], ["staffNext", 1]]) $(id).addEventListener("click", () => { if (!locked()) { session.page += delta; run(() => session.refresh()); } });
     document.querySelectorAll("[data-staff-close]").forEach((button) => button.addEventListener("click", () => { if (session.busy) return; clearPasswords(); confirmAction = null; $(button.dataset.staffClose).close(); }));
     document.querySelectorAll("dialog").forEach((dialog) => dialog.addEventListener("cancel", (event) => { if (session.busy) event.preventDefault(); else { clearPasswords(); confirmAction = null; } }));
 
     auth.ready.then(async () => {
         render();
         if (!session.hasAccess()) return;
-        await run(() => session.load("customer"));
+        await run(() => session.refresh());
     });
 })();

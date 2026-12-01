@@ -46,6 +46,15 @@ public sealed class PublicController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("tables/paged")]
+    public Task<object> GetTablesPaged(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] int? areaId = null,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default) =>
+        _tableService.GetPublicPageAsync(page, pageSize, areaId, search, ct);
+
     [HttpGet("tables/resolve-qr")]
     public async Task<IActionResult> ResolveQr([FromQuery] string? qrToken, CancellationToken ct = default)
     {
@@ -88,6 +97,13 @@ public sealed class PublicController : ControllerBase
             .ToList();
         return Ok(result);
     }
+
+    [HttpGet("promotions/paged")]
+    public Task<object> GetPromotionsPaged(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken ct = default) =>
+        _promotionService.GetActivePublicPageAsync(page, pageSize, ct);
 }
 
 public sealed class PublicTableDto

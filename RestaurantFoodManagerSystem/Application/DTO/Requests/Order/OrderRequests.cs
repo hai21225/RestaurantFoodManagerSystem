@@ -95,6 +95,7 @@ public sealed class AdjustOrderItemQuantityRequest
 /// </summary>
 public sealed class OrderListQuery
 {
+    public string? Search { get; set; }
     /// <summary>Lọc theo <c>Order.Status</c> (không phân biệt hoa/thường).</summary>
     public string? Status { get; set; }
 
@@ -108,7 +109,7 @@ public sealed class OrderListQuery
     public DateTime? To { get; set; }
 
     public int Page { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
+    public int PageSize { get; set; } = 10;
 }
 
 public sealed class UpdateOrderStatusRequest
@@ -163,7 +164,7 @@ public sealed class PaymentListQuery
     public DateTime? To { get; set; }
 
     public int Page { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
+    public int PageSize { get; set; } = 10;
 }
 
 /// <summary>

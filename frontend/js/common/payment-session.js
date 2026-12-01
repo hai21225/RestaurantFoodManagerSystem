@@ -32,9 +32,10 @@
     class PaymentSession {
         constructor({ api, auth, storage, makeKey }) {
             this.api = api; this.auth = auth; this.storage = storage; this.makeKey = makeKey;
+            this.pagedQueue = false; this.queuePage = 1; this.queueTotal = 0; this.queueFilters = {}; this.queueSummary = null;
             this.orders = []; this.tables = []; this.order = null; this.payments = [];
-            this.ledger = { items: [], total: 0, page: 1, pageSize: 20 };
-            this.currentShift = null; this.shiftLoaded = false; this.shifts = [];
+            this.ledger = { items: [], total: 0, page: 1, pageSize: 10 };
+            this.currentShift = null; this.shiftLoaded = false; this.shifts = []; this.shiftPage = 1; this.shiftTotal = 0; this.shiftHistoryLoading = false;
             this.loaded = false; this.busy = false; this.loading = false; this.pending = null; this.momo = null;
             for (const [key, field] of [[pendingKey, "pending"], [momoKey, "momo"]]) {
                 try {
@@ -65,6 +66,14 @@
         }
         async loadQueue() {
             this.assertAccess();
+            if (this.pagedQueue) {
+                const q = new URLSearchParams({page: String(this.queuePage), pageSize: "10", ...this.queueFilters});
+                const data = await this.api.get(`/orders/queue?${q}`);
+                if (!Array.isArray(data.items) || !Number.isInteger(data.total)) throw fail("Không đọc được trang hàng chờ.", 502);
+                if (!data.items.length && this.queuePage > 1) { this.queuePage = Math.max(1, Math.ceil(data.total / 10)); return this.loadQueue(); }
+                this.orders = data.items; this.queueTotal = data.total;
+                this.queueSummary = {ready: data.readyTotal, kitchen: data.kitchenTotal}; return;
+            }
             const [tables, ...pages] = await Promise.all([this.api.get("/restaurant-tables"),
                 ...["Ready", "Completed", "Pending", "SentToKitchen", "Preparing"].map((s) => this.allOrders(s))]);
             if (!Array.isArray(tables)) throw fail("Không đọc được danh sách bàn.", 502);
@@ -75,6 +84,11 @@
             this.assertAccess(); this.loaded = false;
             const [order, payments] = await Promise.all([this.api.get(`/orders/${orderId}`), this.api.get(`/payments/order/${orderId}`)]);
             if (!Array.isArray(order.items) || !Array.isArray(payments)) throw fail("Chi tiết đơn hoặc phiếu thu chưa đầy đủ.", 502);
+            if (this.pagedQueue && order.tableId) {
+                const tablePage = await this.api.get(`/restaurant-tables/paged?tableId=${order.tableId}&page=1&pageSize=1`).catch(() => null);
+                const table = tablePage?.items?.[0];
+                if (table) this.tables = [...this.tables.filter((t) => t.tableId !== table.tableId), table];
+            }
             this.order = order; this.payments = payments; this.loaded = true;
         }
         async select(orderId) {
@@ -84,7 +98,7 @@
         }
         async loadLedger(filters = {}, page = 1) {
             this.assertAccess();
-            const query = new URLSearchParams({ page: String(page), pageSize: "20" });
+            const query = new URLSearchParams({ page: String(page), pageSize: "10" });
             for (const key of ["status", "method", "orderId"]) if (filters[key]) query.set(key, filters[key]);
             if (filters.orderId && (!/^\d+$/.test(String(filters.orderId)) || Number(filters.orderId) < 1)) throw fail("Mã đơn phải là số nguyên dương.", 400);
             if (filters.from && filters.to && filters.from > filters.to) throw fail("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.", 400);
@@ -122,12 +136,18 @@
             this.currentShift = null; this.shiftLoaded = true;
             return shift;
         }
-        async loadShiftHistory() {
+        async loadShiftHistory(page = 1) {
             this.assertAccess();
-            const list = await this.api.get("/cashier-shifts");
-            if (!Array.isArray(list)) throw fail("Không đọc được lịch sử ca thu ngân.", 502);
-            this.shifts = list;
-            return list;
+            if (this.shiftHistoryLoading) throw fail("Đang tải lịch sử ca. Hãy chờ.");
+            this.shiftHistoryLoading = true;
+            try {
+                const data = await this.api.get(this.pagedQueue ? `/cashier-shifts/paged?page=${page}&pageSize=10` : "/cashier-shifts");
+                const list = this.pagedQueue ? data?.items : data;
+                if (!Array.isArray(list)) throw fail("Không đọc được lịch sử ca thu ngân.", 502);
+                if (this.pagedQueue) { this.shiftPage = page; this.shiftTotal = data.total; }
+                this.shifts = list;
+                return list;
+            } finally { this.shiftHistoryLoading = false; }
         }
         async refresh(filters = {}, page = this.ledger.page) {
             this.assertAccess();
@@ -182,8 +202,17 @@
                     const reason = String(data.reason || "").trim();
                     if (!reason || reason.length > 500) throw fail("Nhập lý do hoàn tiền từ 1 đến 500 ký tự.", 400);
                     // Hoàn tiền mở lại đơn ở bàn cũ. Không mở chồng lên lượt khách mới.
-                    const active = await Promise.all(["Ready", "Completed", "Pending", "SentToKitchen", "Preparing"].map((status) => this.allOrders(status, this.order.tableId)));
-                    if (active.flat().some((o) => o.orderId !== orderId)) throw fail("Bàn này đã có đơn khác đang mở. Cần đối chiếu với quản trị viên trước khi hoàn và mở lại đơn cũ.");
+                    if (this.pagedQueue) {
+                        const open = await this.api.get(`/orders?tableId=${this.order.tableId}&status=open&page=1&pageSize=2`);
+                        if (!Array.isArray(open?.items) || !Number.isInteger(open?.total)) throw fail("Không đọc được trạng thái đơn của bàn.", 502);
+                        const includesSelf = open.items.some((o) => o.orderId === orderId);
+                        if (open.items.some((o) => o.orderId !== orderId) || open.total > (includesSelf ? 1 : 0)) {
+                            throw fail("Bàn này đã có đơn khác đang mở. Cần đối chiếu với quản trị viên trước khi hoàn và mở lại đơn cũ.");
+                        }
+                    } else {
+                        const active = await Promise.all(["Ready", "Completed", "Pending", "SentToKitchen", "Preparing"].map((status) => this.allOrders(status, this.order.tableId)));
+                        if (active.flat().some((o) => o.orderId !== orderId)) throw fail("Bàn này đã có đơn khác đang mở. Cần đối chiếu với quản trị viên trước khi hoàn và mở lại đơn cũ.");
+                    }
                     path = `/payments/${payment.paymentId}/refund`; body = { reason, createdBy };
                 } else if (kind === "mock") {
                     const payment = this.pendingMomo(), intent = this.intent();

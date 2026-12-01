@@ -6,6 +6,9 @@
     const auth = window.restaurantAuth;
 
     const state = {
+        menuPage:1, menuTotal:0, availableTotal:0, menuLoading:false, menuVersion:0,
+        promoPage:1, promoTotal:0, promoLoading:false, promoVersion:0,
+        tablePage:1, tableTotal:0, tableAvailableTotal:0, tableLoading:false, tableVersion:0,
         categories: [],
         foods: [],
         promotions: [],
@@ -22,14 +25,6 @@
             .replace(/[^a-z0-9]+/g, " ").trim();
     }
 
-    function matchesFood(food) {
-        if (!state.search) return true;
-        const name = normalizeSearch(food.foodName);
-        const terms = state.search.split(" ");
-        if (terms.every((term) => name.includes(term))) return true;
-        const initials = name.split(" ").map((w) => w[0] || "").join("");
-        return terms.length === 1 && state.search.length >= 2 && initials.startsWith(state.search);
-    }
 
     function safeImageUrl(rawUrl) {
         if (!rawUrl) return "";
@@ -55,11 +50,15 @@
 
     function renderPromotions() {
         const section = $("#promoSection");
-        if (!state.promotions.length) {
+        if (!state.promoTotal && !state.promotions.length) {
             section.hidden = true;
             return;
         }
         section.hidden = false;
+        const last = Math.max(1, Math.ceil(state.promoTotal / 10));
+        if ($("#promoPage")) $("#promoPage").textContent = `Trang ${state.promoPage} / ${last} · ${state.promoTotal} khuyến mãi`;
+        if ($("#promoPrev")) $("#promoPrev").disabled = state.promoLoading || state.promoPage <= 1;
+        if ($("#promoNext")) $("#promoNext").disabled = state.promoLoading || state.promoPage * 10 >= state.promoTotal;
         $("#promoBanner").innerHTML = state.promotions.map((p) => {
             const discountText = p.discountType === "Percent"
                 ? `Giảm ${p.discountValue}%`
@@ -76,7 +75,7 @@
     function renderCategories() {
         const list = [{ id: "all", name: "Tất cả" }, ...state.categories];
         $("#categoryTabs").innerHTML = list.map((cat) => {
-            const count = cat.id === "all" ? state.foods.length : state.foods.filter((f) => f.categoryId === cat.id).length;
+            const count = cat.id === "all" ? state.availableTotal : cat.count;
             const active = state.selectedCategory === cat.id;
             return `<button type="button" class="v2-pill${active ? " is-active" : ""}" role="tab"
                 aria-selected="${active}" data-category-id="${esc(cat.id)}">${esc(cat.name)} (${count})</button>`;
@@ -84,7 +83,7 @@
     }
 
     function renderMenu() {
-        const visible = state.foods.filter((f) => (state.selectedCategory === "all" || f.categoryId === state.selectedCategory) && matchesFood(f));
+        const visible = state.foods;
         $("#menuCount").textContent = `${visible.length} món`;
         if (!visible.length) {
             $("#menuGrid").innerHTML = '<div class="empty-state"><strong>Không tìm thấy món phù hợp</strong><span>Thử từ khóa khác hoặc chọn Tất cả danh mục.</span></div>';
@@ -136,15 +135,18 @@
             Reserved: { label: "Đã đặt", cls: "is-pending" },
             Maintenance: { label: "Bảo trì", cls: "is-maintenance" }
         };
-        const filtered = state.tables.filter((t) => state.selectedArea === "all" || String(t.areaId ?? "") === String(state.selectedArea));
-        const availableCount = filtered.filter((t) => t.status === "Available").length;
-        $("#tableSummaryCount").textContent = `${availableCount}/${filtered.length} bàn trống`;
+        const rows = state.tables;
+        const last = Math.max(1, Math.ceil(state.tableTotal / 10));
+        if ($("#publicTablePage")) $("#publicTablePage").textContent = `Trang ${state.tablePage} / ${last} · ${state.tableTotal} bàn · 10 mục/trang`;
+        if ($("#publicTablePrev")) $("#publicTablePrev").disabled = state.tableLoading || state.tablePage <= 1;
+        if ($("#publicTableNext")) $("#publicTableNext").disabled = state.tableLoading || state.tablePage * 10 >= state.tableTotal;
+        $("#tableSummaryCount").textContent = `${state.tableAvailableTotal}/${state.tableTotal} bàn trống`;
 
-        if (!filtered.length) {
+        if (!rows.length) {
             $("#publicTableList").innerHTML = '<p class="v2-notice">Không có bàn trong khu vực đã chọn.</p>';
             return;
         }
-        $("#publicTableList").innerHTML = filtered.map((t) => {
+        $("#publicTableList").innerHTML = rows.map((t) => {
             const st = statusMap[t.status] || { label: t.status || "—", cls: "" };
             return `<div class="v2-table-item">
                 <div>
@@ -156,52 +158,115 @@
         }).join("");
     }
 
-    async function loadAll() {
-        const notice = $("#publicNotice");
-        notice.hidden = true;
+    function renderMenuPager() {
+        $("#menuPage").textContent = `Trang ${state.menuPage} / ${Math.max(1, Math.ceil(state.menuTotal / 10))} · ${state.menuTotal} món`;
+        $("#menuPrev").disabled = state.menuLoading || state.menuPage <= 1;
+        $("#menuNext").disabled = state.menuLoading || state.menuPage * 10 >= state.menuTotal;
+    }
+    async function loadMenu() {
+        const version = ++state.menuVersion; state.menuLoading = true; renderMenuPager();
         try {
-            const [menu, promotions, areas, tables] = await Promise.all([
-                api.get("/menu"),
-                api.get("/public/promotions").catch(() => []),
-                api.get("/public/table-areas").catch(() => []),
-                api.get("/public/tables")
-            ]);
-            state.categories = (Array.isArray(menu) ? menu : []).map((c) => ({ id: String(c.categoryId), name: c.categoryName }));
-            state.foods = (Array.isArray(menu) ? menu : []).flatMap((c) =>
-                (c.foods || []).filter((f) => (f.sizes || []).length).map((f) => ({ ...f, categoryId: String(c.categoryId) }))
-            );
-            state.promotions = Array.isArray(promotions) ? promotions : [];
-            state.areas = Array.isArray(areas) ? areas : [];
-            state.tables = Array.isArray(tables) ? tables : [];
-
-            renderPromotions();
-            renderCategories();
-            renderMenu();
-            renderAreas();
-            renderTables();
+            const q = new URLSearchParams({page:String(state.menuPage),pageSize:"10",search:state.search});
+            if (state.selectedCategory !== "all") q.set("categoryId",state.selectedCategory);
+            const data = await api.get(`/menu/paged?${q}`);
+            if (version !== state.menuVersion) return;
+            const last = Math.max(1, Math.ceil(data.total / 10));
+            if (state.menuPage > last) { state.menuPage = last; return loadMenu(); }
+            state.categories = data.categories.map(c=>({id:String(c.categoryId),name:c.categoryName,count:c.count}));
+            state.availableTotal = data.categories.reduce((sum,c)=>sum+c.count,0); state.menuTotal = data.total;
+            state.foods = data.items.flatMap(c=>c.foods.map(f=>({...f,categoryId:String(c.categoryId)})));
+            renderCategories(); renderMenu();
         } catch (error) {
-            notice.textContent = error.message || "Không thể tải thực đơn và danh sách bàn.";
-            notice.className = "v2-notice is-error";
-            notice.hidden = false;
+            if (version !== state.menuVersion) return;
+            $("#menuCount").textContent = "Chưa tải được thực đơn";
+            $("#publicNotice").textContent = error.message; $("#publicNotice").className = "v2-notice is-error"; $("#publicNotice").hidden = false;
+        } finally { if (version === state.menuVersion) { state.menuLoading = false; renderMenuPager(); } }
+    }
+    async function loadPromotions() {
+        const version = ++state.promoVersion;
+        state.promoLoading = true;
+        renderPromotions();
+        try {
+            const data = await api.get(`/public/promotions/paged?page=${state.promoPage}&pageSize=10`);
+            if (version !== state.promoVersion) return;
+            const total = Number.isInteger(data?.total) ? data.total : (Array.isArray(data?.items) ? data.items.length : 0);
+            const last = Math.max(1, Math.ceil(total / 10));
+            if (Array.isArray(data?.items) && !data.items.length && state.promoPage > last) {
+                state.promoPage = last;
+                state.promoLoading = false;
+                return loadPromotions();
+            }
+            state.promotions = Array.isArray(data?.items) ? data.items : [];
+            state.promoTotal = total;
+            renderPromotions();
+        } finally {
+            if (version === state.promoVersion) {
+                state.promoLoading = false;
+                renderPromotions();
+            }
         }
     }
+    async function loadTables() {
+        const version = ++state.tableVersion;
+        state.tableLoading = true;
+        renderTables();
+        try {
+            const q = new URLSearchParams({ page: String(state.tablePage), pageSize: "10" });
+            if (state.selectedArea !== "all") q.set("areaId", state.selectedArea);
+            const data = await api.get(`/public/tables/paged?${q}`);
+            if (version !== state.tableVersion) return;
+            const total = Number.isInteger(data?.total) ? data.total : 0;
+            const last = Math.max(1, Math.ceil(total / 10));
+            if (Array.isArray(data?.items) && !data.items.length && state.tablePage > last) {
+                state.tablePage = last;
+                state.tableLoading = false;
+                return loadTables();
+            }
+            state.tables = Array.isArray(data?.items) ? data.items : [];
+            state.tableTotal = total;
+            state.tableAvailableTotal = Number.isInteger(data?.availableTotal) ? data.availableTotal : 0;
+            renderTables();
+        } catch (error) {
+            if (version !== state.tableVersion) return;
+            $("#tableSummaryCount").textContent = "Chưa tải được bàn";
+            $("#publicNotice").textContent = error.message; $("#publicNotice").className = "v2-notice is-error"; $("#publicNotice").hidden = false;
+        } finally {
+            if (version === state.tableVersion) {
+                state.tableLoading = false;
+                renderTables();
+            }
+        }
+    }
+    async function loadAll() {
+        $("#tableSummaryCount").textContent = "—";
+        await Promise.allSettled([
+            loadMenu(),
+            loadPromotions(),
+            api.get("/public/table-areas").then(rows => { state.areas = rows; renderAreas(); }),
+            loadTables()
+        ]);
+    }
+    let menuSearchTimer;
+    for (const [id,delta] of [["#menuPrev",-1],["#menuNext",1]]) $(id).addEventListener("click",()=>{if (!state.menuLoading) {state.menuPage += delta; loadMenu();}});
+    for (const [id,delta] of [["#promoPrev",-1],["#promoNext",1]]) $(id)?.addEventListener("click",()=>{if (!state.promoLoading) {state.promoPage += delta; loadPromotions();}});
+    for (const [id,delta] of [["#publicTablePrev",-1],["#publicTableNext",1]]) $(id)?.addEventListener("click",()=>{if (!state.tableLoading) {state.tablePage += delta; loadTables();}});
 
     $("#categoryTabs").addEventListener("click", (event) => {
         const btn = event.target.closest("[data-category-id]");
         if (!btn) return;
         state.selectedCategory = btn.dataset.categoryId;
-        renderCategories();
-        renderMenu();
+        state.menuPage = 1; loadMenu();
     });
 
     $("#menuSearch").addEventListener("input", (event) => {
         state.search = normalizeSearch(event.target.value);
-        renderMenu();
+        clearTimeout(menuSearchTimer); menuSearchTimer = setTimeout(()=>{ state.menuPage = 1; loadMenu(); },300);
     });
 
     $("#areaFilter").addEventListener("change", (event) => {
         state.selectedArea = event.target.value;
-        renderTables();
+        state.tablePage = 1;
+        loadTables();
     });
 
     renderHeaderActions();

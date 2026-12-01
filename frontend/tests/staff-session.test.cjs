@@ -6,7 +6,7 @@ const source = fs.readFileSync(require('node:path').join(__dirname, '../js/commo
 const clean = (v) => JSON.parse(JSON.stringify(v));
 const err = (status, message) => Object.assign(new Error(message), {status});
 function fixture(role = 'Admin') {
-    const context = {window:{}, TextEncoder}; vm.runInNewContext(source, context);
+    const context = {window:{}, TextEncoder, URLSearchParams}; vm.runInNewContext(source, context);
     const lib = context.window.restaurantStaff;
     const roles = ['Admin','Waiter','Chef','Cashier','WarehouseManager'].map((roleName,i)=>({roleId:i+1,roleName,roleDescription:roleName}));
     const user = (userId, name, roles, isActive=true) => ({userId,userName:name,fullName:name,email:`${name}@example.invalid`,phone:'0000000000',roles,isActive,updatedAt:'2026-11-01T00:00:00Z'});
@@ -144,4 +144,23 @@ test('chi tiết đến trễ hoặc lỗi của lựa chọn cũ không ghi đ�
 });
 test('ID/loại lệnh sai hoặc chưa tải không gửi request ghi',async()=>{
     const f=fixture();await assert.rejects(f.session.command('update',2,create));await f.session.refresh();for(const [kind,id] of [['invalid',2],['update',true],['update',-1],['update',1.2],['create',2]])await assert.rejects(f.session.command(kind,id,create));assert.equal(writes(f).length,0);
+});
+
+
+test('paged users gửi query server, giữ tổng toàn bộ và bảo vệ Admin ngoài trang', async () => {
+    const f = fixture();
+    f.session.paged = true; f.session.page = 2;
+    f.session.filters = { search: 'staff', role: 'Waiter', isActive: 'true' };
+    f.hook(async (method, path) => {
+        if (!path.startsWith('/users/paged?')) return null;
+        const q = new URL(path, 'http://test').searchParams;
+        assert.equal(q.get('page'), '2'); assert.equal(q.get('search'), 'staff');
+        assert.equal(q.get('role'), 'Waiter'); assert.equal(q.get('isActive'), 'true');
+        return { handled: true, value: { items: [f.users[1]], total: 21, activeAdminIds: [1, 9], summary: {total: 30, active: 29, inactive: 1, activeAdmins: 2} } };
+    });
+    await f.session.refresh();
+    assert.equal(f.session.users.length, 1); assert.equal(f.session.total, 21);
+    assert.equal(f.session.summary.total, 30); assert.equal(f.session.otherAdmin(1), true);
+    f.session.activeAdminIds = [1]; assert.equal(f.session.otherAdmin(1), false);
+    assert.equal(writes(f).length, 0);
 });

@@ -169,7 +169,7 @@
         if (!state.turns.length) {
             list.innerHTML = `
                 <article class="ai-turn ai-turn--assistant">
-                    <div class="ai-turn-meta"><span>Trợ lý Phân tích Sahara</span><span>5 mảng dữ liệu thực</span></div>
+                    <div class="ai-turn-meta"><span>trợ lí AI donghai</span><span>5 mảng dữ liệu thực</span></div>
                     <div class="ai-markdown">
                         <p>Xin chào Quản trị viên! Tôi đối chiếu trực tiếp dữ liệu thật từ hệ thống trên <strong>5 mảng vận hành</strong>: Doanh thu &amp; khung giờ, Thực đơn &amp; biên lợi nhuận (COGS), Dự báo tồn kho nguyên liệu, Tốc độ bếp &amp; huỷ món, Bàn/Đặt chỗ &amp; Khuyến mãi.</p>
                         <p>Hãy chọn một gợi ý nhanh phía trên hoặc nhập câu hỏi bất kỳ (ví dụ: <em>"So sánh doanh thu 7 ngày qua và chỉ ra nguyên liệu sắp hết"</em>).</p>
@@ -191,7 +191,7 @@
                 return `
                     <article class="ai-turn ai-turn--assistant" data-turn-index="${idx}">
                         <div class="ai-turn-meta">
-                            <span data-turn-period><strong>Trợ lý Sahara</strong> · ${esc(turn.periodLabel || "")}</span>
+                            <span data-turn-period><strong>trợ lí AI donghai</strong> · ${esc(turn.periodLabel || "")}</span>
                             <span data-turn-mode>${modeLabel}</span>
                         </div>
                         <div class="ai-markdown${turn.isStreaming ? " ai-streaming-cursor" : ""}" data-turn-body>${bodyHtml}</div>
@@ -267,7 +267,7 @@
         const periodEl = card.querySelector("[data-turn-period]");
         const modeEl = card.querySelector("[data-turn-mode]");
         const bodyEl = card.querySelector("[data-turn-body]");
-        if (periodEl) periodEl.innerHTML = `<strong>Trợ lý Sahara</strong> · ${esc(turn.periodLabel || "")}`;
+        if (periodEl) periodEl.innerHTML = `<strong>trợ lí AI donghai</strong> · ${esc(turn.periodLabel || "")}`;
         if (modeEl) modeEl.textContent = turn.isStreaming
             ? (turn.statusNote || "Đang gõ trực tiếp…")
             : (turn.aiMode === "qwen" ? `Qwen (${turn.model || "LLM"} · ${turn.latencyMs || 0}ms)` : "Tổng hợp định lượng C# (Dự phòng chuẩn xác)");

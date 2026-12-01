@@ -18,9 +18,12 @@
     class WarehouseSession {
         constructor({ api, auth, storage, mode }) {
             this.api = api; this.auth = auth; this.storage = storage; this.mode = mode;
+            this.pagedPurchases = false; this.purchasePage = 1; this.purchaseTotal = 0; this.purchaseFilters = {}; this.purchaseSummary = null;
+            this.supplierPage = 1; this.supplierTotal = 0; this.supplierFilters = {}; this.supplierRows = []; this.supplierActiveCount = 0;
+            this.pagedInventory = false; this.stockPage = 1; this.stockTotal = 0; this.stockFilters = {}; this.stockSummary = null;
             this.inventory = []; this.ingredients = []; this.lowStock = []; this.suppliers = []; this.purchases = [];
             this.purchase = null; this.selectedPurchaseId = null;
-            this.ledger = { items: [], total: 0, page: 1, pageSize: 20 }; this.ledgerFilters = {};
+            this.ledger = { items: [], total: 0, page: 1, pageSize: 10 }; this.ledgerFilters = {};
             this.busy = false; this.loading = false; this.loaded = false; this.pending = null;
             try {
                 const saved = JSON.parse(storage.getItem(pendingKey));
@@ -33,12 +36,54 @@
         clearPending() { this.pending = null; this.storage.removeItem(pendingKey); }
         async loadInventory() {
             this.assertAccess();
+            if (this.pagedInventory) {
+                const q = new URLSearchParams({page: String(this.stockPage), pageSize: "10", ...this.stockFilters});
+                const data = await this.api.get(`/management/inventory/paged?${q}`);
+                if (!Array.isArray(data.items) || !Number.isInteger(data.total) || !data.summary) throw fail("Không đọc được trang tồn kho.", 502);
+                if (!data.items.length && this.stockPage > 1) { this.stockPage = Math.max(1, Math.ceil(data.total / 10)); return this.loadInventory(); }
+                this.stockTotal = data.total; this.stockSummary = data.summary;
+                this.inventory = data.items.map(x => x.stock); this.ingredients = data.items.map(x => x.ingredient);
+                this.lowStock = data.items.map(x => x.alert).filter(Boolean);
+                return;
+            }
             const [inventory, ingredients, low] = await Promise.all([this.api.get("/management/inventory"), this.api.get("/management/ingredients"), this.api.get("/management/inventory/low-stock")]);
             if (![inventory, ingredients, low].every(Array.isArray)) throw fail("Không đọc được đầy đủ dữ liệu kho.", 502);
             this.inventory = inventory; this.ingredients = ingredients; this.lowStock = low;
         }
+        async loadPurchaseLookups({ supplierSearch = "", ingredientSearch = "" } = {}) {
+            this.assertAccess();
+            if (this.pagedPurchases) {
+                const sq = new URLSearchParams({ page: "1", pageSize: "10", active: "true", search: supplierSearch });
+                const iq = new URLSearchParams({ page: "1", pageSize: "10", active: "true", search: ingredientSearch });
+                const [suppliersPage, ingredientsPage] = await Promise.all([
+                    this.api.get(`/management/suppliers/paged?${sq}`),
+                    this.api.get(`/management/ingredients/paged?${iq}`)
+                ]);
+                if (!Array.isArray(suppliersPage?.items) || !Array.isArray(ingredientsPage?.items)) throw fail("Không đọc được lựa chọn phiếu nhập.", 502);
+                this.suppliers = suppliersPage.items;
+                this.ingredients = ingredientsPage.items;
+                return;
+            }
+            const [suppliers, ingredients] = await Promise.all([this.api.get("/management/suppliers"), this.api.get("/management/ingredients")]);
+            if (![suppliers, ingredients].every(Array.isArray)) throw fail("Không đọc được lựa chọn phiếu nhập.", 502);
+            this.suppliers = suppliers; this.ingredients = ingredients;
+        }
         async loadPurchases() {
             this.assertAccess();
+            if (this.pagedPurchases) {
+                const pq = new URLSearchParams({page: String(this.purchasePage), pageSize: "10", ...this.purchaseFilters});
+                const sq = new URLSearchParams({page: String(this.supplierPage), pageSize: "10", ...this.supplierFilters});
+                const [purchases, suppliers] = await Promise.all([this.api.get(`/management/purchase-orders/paged?${pq}`), this.api.get(`/management/suppliers/paged?${sq}`)]);
+                if (![purchases, suppliers].every(d => Array.isArray(d.items) && Number.isInteger(d.total))) throw fail("Không đọc được trang phiếu nhập/nhà cung cấp.", 502);
+                if ((!purchases.items.length && this.purchasePage > 1) || (!suppliers.items.length && this.supplierPage > 1)) {
+                    this.purchasePage = Math.max(1, Math.min(this.purchasePage, Math.ceil(purchases.total / 10)));
+                    this.supplierPage = Math.max(1, Math.min(this.supplierPage, Math.ceil(suppliers.total / 10)));
+                    return this.loadPurchases();
+                }
+                this.purchases = purchases.items; this.purchaseTotal = purchases.total; this.purchaseSummary = purchases.summary;
+                this.suppliers = suppliers.items; this.supplierRows = suppliers.items; this.supplierTotal = suppliers.total; this.supplierActiveCount = suppliers.activeCount;
+                return;
+            }
             const [purchases, suppliers, ingredients] = await Promise.all([this.api.get("/management/purchase-orders"), this.api.get("/management/suppliers"), this.api.get("/management/ingredients")]);
             if (![purchases, suppliers, ingredients].every(Array.isArray)) throw fail("Không đọc được đầy đủ phiếu nhập/nhà cung cấp/nguyên liệu.", 502);
             this.purchases = purchases; this.suppliers = suppliers; this.ingredients = ingredients;
@@ -57,7 +102,7 @@
         }
         async loadLedger(filters = this.ledgerFilters, page = this.ledger.page) {
             this.assertAccess();
-            const query = new URLSearchParams({ page: String(page), pageSize: "20" });
+            const query = new URLSearchParams({ page: String(page), pageSize: "10" });
             for (const key of ["ingredientId", "referenceId"]) if (filters[key] && (!/^\d+$/.test(String(filters[key])) || Number(filters[key]) < 1)) throw fail("Mã nguyên liệu/chứng từ phải là số nguyên dương.", 400);
             if (filters.referenceId && !["Order", "PurchaseOrder"].includes(filters.referenceType)) throw fail("Chọn nguồn Đơn hàng hoặc Phiếu nhập trước khi lọc mã chứng từ.", 400);
             if (filters.from && filters.to && filters.from > filters.to) throw fail("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.", 400);
@@ -99,6 +144,15 @@
                 } else if (kind === "createPurchase") {
                     await this.loadPurchases();
                     const supplierId = Number(data.supplierId);
+                    if (this.pagedPurchases) {
+                        const supplier = Number.isInteger(supplierId) && supplierId > 0
+                            ? await this.api.get(`/management/suppliers/${supplierId}`).catch((e) => e.status === 404 ? null : Promise.reject(e))
+                            : null;
+                        this.suppliers = supplier ? [supplier] : [];
+                        const itemIds = [...new Set((Array.isArray(data.items) ? data.items : []).map((i) => Number(i.ingredientId)).filter((x) => Number.isInteger(x) && x > 0))];
+                        const fetched = await Promise.all(itemIds.map((itemId) => this.api.get(`/management/ingredients/${itemId}`).catch((e) => e.status === 404 ? null : Promise.reject(e))));
+                        this.ingredients = fetched.filter(Boolean);
+                    }
                     if (!this.suppliers.some((s) => s.supplierId === supplierId && s.isActive)) throw fail("Chọn nhà cung cấp đang hoạt động.", 400);
                     if (!Array.isArray(data.items) || !data.items.length) throw fail("Thêm ít nhất một dòng nguyên liệu.", 400);
                     const items = data.items.map((i) => ({ ingredientId: Number(i.ingredientId), quantity: Number(i.quantity), unitPrice: Number(i.unitPrice) }));

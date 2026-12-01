@@ -4,12 +4,12 @@
     const auth = window.restaurantAuth;
     const kitchen = window.restaurantKitchen;
     const timing = window.restaurantPreparationTiming;
-    const session = new kitchen.KitchenSession({ api: window.restaurantApi, auth, storage: window.sessionStorage });
+    const session = new kitchen.KitchenSession({ api: window.restaurantApi, auth, storage: window.sessionStorage, paged: true });
     const stages = [{ value: "pending", label: "Chờ nhận" }, { value: "preparing", label: "Đang chế biến" }, { value: "ready", label: "Đã xong" }];
     const actionNames = { receive: "Nhận món", prepared: "Báo đã làm", shortage: "Báo thiếu / hỏng", cancel: "Hủy món", reopen: "Mở lại món" };
     const statusName = (status) => ({ Pending: "Chờ nhận", SentToKitchen: "Đã gửi bếp", Accepted: "Phiếu đã nhận", Preparing: "Đang chế biến", Ready: "Sẵn sàng phục vụ", Completed: "Đã xong", Cancelled: "Đã hủy", Paid: "Đã thanh toán" }[status] || status);
     const stage = (ticket) => ["Ready", "Completed"].includes(ticket.status) ? "ready" : ticket.status === "Preparing" ? "preparing" : "pending";
-    const view = { status: "pending", search: "", priority: "all", sort: "oldest", action: null, version: "", loadFailed: false };
+    const view = { status: "pending", search: "", priority: "all", sort: "oldest", action: null, version: "", loadFailed: false, scrollPositions: [] };
     const dialog = $("#kitchenActionDialog");
     const printView = window.restaurantKitchenPrintController.create({ session, auth, refresh: (ticketId) => refresh(true, ticketId), onStateChange: () => renderControls() });
     const locked = () => !session.hasAccess() || !session.loaded || session.loading || session.busy || Boolean(session.pending);
@@ -20,7 +20,7 @@
     }
     function filtered() {
         if (!session.hasAccess()) return [];
-        return session.tickets.filter((ticket) => (view.priority === "all" || (view.priority === "high" ? ticket.priority > 0 : ticket.priority === 0))
+        return session.paged ? session.tickets : session.tickets.filter((ticket) => (view.priority === "all" || (view.priority === "high" ? ticket.priority > 0 : ticket.priority === 0))
             && [ticket.tableNumber, ticket.waiterName, ...ticket.items.map((item) => item.foodName)].join(" ").toLocaleLowerCase("vi-VN").includes(view.search))
             .sort((a, b) => timing.compareTickets(a, b, view.sort));
     }
@@ -35,12 +35,12 @@
     }
     function renderPendingAlert() {
         const rows = pendingItems(), notice = $("#kitchenWaitingAlert");
-        notice.hidden = !rows.length;
+        notice.hidden = session.paged ? !session.pendingSummary?.count : !rows.length;
         const oldest = rows.map((row) => row.ticket).sort((a, b) => timing.compareTickets(a, b))[0];
-        const summary = session.loaded ? `${rows.length} món chưa nhận · ${rows.reduce((sum, row) => sum + row.item.quantity, 0)} phần`
+        const summary = session.loaded ? session.paged ? `${session.pendingSummary.count} món chưa nhận · ${session.pendingSummary.quantity} phần` : `${rows.length} món chưa nhận · ${rows.reduce((sum, row) => sum + row.item.quantity, 0)} phần`
             : "Đang kiểm tra lại món chưa nhận…";
         if ($("#kitchenWaitingCount").textContent !== summary) $("#kitchenWaitingCount").textContent = summary;
-        $("#kitchenWaitingOldest").textContent = oldest ? `Phiếu gửi sớm nhất: ${dateLabel(oldest.sentAt)}` : "";
+        $("#kitchenWaitingOldest").textContent = session.paged && session.pendingSummary?.oldest ? `Phiếu gửi sớm nhất: ${dateLabel(session.pendingSummary.oldest)}` : oldest ? `Phiếu gửi sớm nhất: ${dateLabel(oldest.sentAt)}` : "";
         $("#kitchenShowWaiting").disabled = !session.hasAccess();
     }
     function clock(start, scope) {
@@ -124,17 +124,23 @@
         $("#priorityFilters").innerHTML = [{ value: "all", label: "Tất cả" }, { value: "high", label: "Ưu tiên" }, { value: "normal", label: "Thường" }].map((p) => `<button type="button" class="segment-button${p.value === view.priority ? " is-active" : ""}" data-kitchen-priority="${p.value}">${p.label}</button>`).join("");
         $("#kitchenStatusTabs").innerHTML = stages.map((s) => `<button type="button" class="status-tab${s.value === view.status ? " is-active" : ""}" aria-pressed="${s.value === view.status}" data-kitchen-stage="${s.value}"><strong>${s.label}</strong><span>${countLabel(laneCount(s.value))} món</span></button>`).join("");
         $("#kitchenQueueHint").textContent = (view.sort === "priority" ? "Phiếu ưu tiên trước; trong mỗi nhóm, phiếu gửi trước đứng trước. " : "Phiếu gửi trước đứng trước. ")
-            + "Từng món nằm ở cột đúng trạng thái; một phiếu có thể xuất hiện ở nhiều cột.";
+            + "Số món ở các cột thuộc trang hiện tại; cảnh báo chưa nhận tính toàn bộ phiếu mở. Một phiếu có thể xuất hiện ở nhiều cột.";
         renderPendingAlert();
         $("#kitchenBoard").setAttribute("aria-busy", String(session.loading));
         const version = JSON.stringify([tickets, session.receipt, view.status, view.sort, auth.getUser()?.roles, session.loaded, session.loading]);
         if (view.version !== version) {
+            $("#kitchenBoard").querySelectorAll(".ticket-list").forEach((list, index) => { if (list.clientHeight) view.scrollPositions[index] = list.scrollTop; });
             view.version = version;
-            $("#kitchenBoard").innerHTML = stages.map((s) => `<section class="kitchen-column${s.value === view.status ? " is-active-status" : ""}" aria-labelledby="kitchen-column-${s.value}"><div class="kitchen-column-header"><h3 id="kitchen-column-${s.value}">${s.label}</h3><span>${countLabel(laneCount(s.value))} món · ${countLabel(lanes[s.value].reduce((sum, row) => sum + row.items.reduce((n, item) => n + item.quantity, 0), 0))} phần</span></div><div class="ticket-list">${lanes[s.value].map((row, index) => renderTicket(row.ticket, false, row.items, index + 1)).join("") || `<p class="empty-column">${emptyMessage}</p>`}</div></section>`).join("");
+            $("#kitchenBoard").innerHTML = stages.map((s) => `<section class="kitchen-column${s.value === view.status ? " is-active-status" : ""}" aria-labelledby="kitchen-column-${s.value}"><div class="kitchen-column-header"><h3 id="kitchen-column-${s.value}">${s.label}</h3><span>${countLabel(laneCount(s.value))} món · ${countLabel(lanes[s.value].reduce((sum, row) => sum + row.items.reduce((n, item) => n + item.quantity, 0), 0))} phần</span></div><div class="ticket-list" tabindex="0" role="region" aria-label="Danh sách ${s.label.toLocaleLowerCase("vi-VN")}">${lanes[s.value].map((row, index) => renderTicket(row.ticket, false, row.items, index + 1)).join("") || `<p class="empty-column">${emptyMessage}</p>`}</div></section>`).join("");
+            $("#kitchenBoard").querySelectorAll(".ticket-list").forEach((list, index) => { list.scrollTop = view.scrollPositions[index] || 0; });
             const receiptVisible = session.hasAccess() && session.receipt && !session.tickets.some((ticket) => ticket.kitchenOrderId === session.receipt.kitchenOrderId);
             $("#kitchenReceipt").hidden = !receiptVisible;
             $("#kitchenReceiptContent").innerHTML = receiptVisible ? renderTicket(session.receipt, true) : "";
         }
+        const total = session.total || 0, last = Math.max(1, Math.ceil(total / 10));
+        $("#kitchenPage").textContent = `Trang ${session.page || 1} / ${last} · ${total} phiếu theo bộ lọc`;
+        $("#kitchenPrev").disabled = locked() || session.page <= 1;
+        $("#kitchenNext").disabled = locked() || session.page >= last;
         renderControls();
         renderPreparationTimes();
     }
@@ -226,12 +232,24 @@
     dialog.addEventListener("cancel", (event) => { if (session.busy) event.preventDefault(); });
     $("#kitchenCancelReason").addEventListener("change", updateHint);
     $("#refreshKitchenButton").addEventListener("click", () => refresh());
-    $("#kitchenSearch").addEventListener("input", (event) => { view.search = event.target.value.trim().toLocaleLowerCase("vi-VN"); render(); });
-    $("#priorityFilters").addEventListener("click", (event) => { const button = event.target.closest("[data-kitchen-priority]"); if (button) { view.priority = button.dataset.kitchenPriority; render(); } });
-    $("#kitchenSort").addEventListener("change", (event) => { view.sort = event.target.value === "priority" ? "priority" : "oldest"; render(); });
+    let filterTimer;
+    function applyFilters() {
+        window.clearTimeout(filterTimer);
+        if (session.busy || session.loading || session.pending || dialog.open) {
+            filterTimer = window.setTimeout(applyFilters, 300); return;
+        }
+        session.page = 1;
+        session.filters = { search: view.search, priority: view.priority, sort: view.sort };
+        refresh(false, null);
+    }
+    $("#kitchenSearch").addEventListener("input", (event) => { view.search = event.target.value.trim(); window.clearTimeout(filterTimer); filterTimer = window.setTimeout(applyFilters, 300); });
+    $("#priorityFilters").addEventListener("click", (event) => { const button = event.target.closest("[data-kitchen-priority]"); if (button) { view.priority = button.dataset.kitchenPriority; applyFilters(); } });
+    $("#kitchenSort").addEventListener("change", (event) => { view.sort = event.target.value === "priority" ? "priority" : "oldest"; applyFilters(); });
+    $("#kitchenPrev").addEventListener("click", () => { if (!locked() && session.page > 1) { session.page--; refresh(false, null); } });
+    $("#kitchenNext").addEventListener("click", () => { if (!locked() && session.page * 10 < session.total) { session.page++; refresh(false, null); } });
     $("#kitchenShowWaiting").addEventListener("click", () => {
         view.status = "pending"; view.search = ""; view.priority = "all";
-        $("#kitchenSearch").value = ""; render();
+        $("#kitchenSearch").value = ""; applyFilters();
         $("#kitchenBoard").scrollIntoView({ block: "start", behavior: "smooth" });
     });
     $("#kitchenStatusTabs").addEventListener("click", (event) => { const button = event.target.closest("[data-kitchen-stage]"); if (button) { view.status = button.dataset.kitchenStage; render(); } });

@@ -21,12 +21,13 @@
     }
 
     class OrderSession {
-        constructor({ tableId, api, auth, storage, makeKey }) {
+        constructor({ tableId, api, auth, storage, makeKey, paged = false }) {
             this.tableId = Number(tableId);
             this.api = api;
             this.auth = auth;
             this.storage = storage;
             this.makeKey = makeKey || (() => window.crypto.randomUUID());
+            this.paged = paged === true;
             this.order = null;
             this.table = null;
             this.loaded = false;
@@ -50,6 +51,12 @@
         canCancel(item) { return this.isOpen() && this.isOperator() && !cancelled(item) && (this.isAdmin() || pending(item.status)); }
 
         async findOpenOrder() {
+            if (this.paged) {
+                const result = await this.api.get(`/orders?tableId=${this.tableId}&status=open&page=1&pageSize=2`);
+                if (!Array.isArray(result?.items) || !Number.isInteger(result?.total)) throw new Error("Không đọc được danh sách đơn. Hãy làm mới.");
+                if (result.total > 1 || result.items.length > 1) throw new Error("Bàn có nhiều đơn đang mở. Cần quản trị viên kiểm tra trước khi đặt món.");
+                return result.items.length ? this.api.get(`/orders/${result.items[0].orderId}`) : null;
+            }
             const found = [];
             let page = 1;
             let total;
@@ -71,8 +78,15 @@
             try {
                 if (!Number.isInteger(this.tableId) || this.tableId < 1 || this.tableId > 2147483647) throw new Error("Hãy chọn một bàn hợp lệ.");
                 // GET bàn theo id có ghi DB; chỉ dùng danh sách để xem.
-                const tables = await this.api.get("/restaurant-tables");
-                const table = tables.find((item) => item.tableId === this.tableId);
+                let table;
+                if (this.paged) {
+                    const page = await this.api.get(`/restaurant-tables/paged?tableId=${this.tableId}&page=1&pageSize=1`);
+                    if (!Array.isArray(page?.items)) throw new Error("Không đọc được thông tin bàn. Hãy làm mới.");
+                    table = page.items[0];
+                } else {
+                    const tables = await this.api.get("/restaurant-tables");
+                    table = tables.find((item) => item.tableId === this.tableId);
+                }
                 if (!table || !table.isActive) throw new Error("Bàn không còn hoạt động. Hãy chọn bàn khác.");
                 const currentId = this.order?.orderId || (this.pending?.tableId === this.tableId ? this.pending.orderId : null);
                 const order = currentId ? await this.api.get(`/orders/${currentId}`) : await this.findOpenOrder();

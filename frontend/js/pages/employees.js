@@ -2,6 +2,7 @@
     const { StaffSession, snapshot, roleLabels } = window.restaurantStaff;
     const auth = window.restaurantAuth, session = new StaffSession({ api: window.restaurantApi, auth, storage: window.sessionStorage });
     session.userType = "staff";
+    session.paged = true;
     const $ = (id) => document.getElementById(id);
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const label = (role) => roleLabels[role] || role;
@@ -51,7 +52,13 @@
             ${available.length ? `<form id="staffAssignForm" class="staff-assign"><label class="form-field"><span>Gán thêm vai trò</span><select id="staffAssignRole" required><option value="">Chọn vai trò</option>${roleOptions(available)}</select></label><button class="primary-action" type="submit" ${locked() ? "disabled" : ""}>Gán vai trò</button></form>` : '<p class="staff-caption">Nhân viên đã có đủ các vai trò hệ thống.</p>'}
             <p class="staff-caption">Gán/thu hồi một vai trò giữ nguyên các vai trò khác. Thay đổi vai trò của bạn sẽ yêu cầu đăng nhập lại.</p></div>`;
     }
+    function renderPager() {
+        $("staffPage").textContent = `Trang ${session.page} / ${Math.max(1, Math.ceil(session.total / 10))} · ${session.total} người · 10 mục/trang`;
+        $("staffPrev").disabled = locked() || session.page <= 1;
+        $("staffNext").disabled = locked() || session.page * 10 >= session.total;
+    }
     function render() {
+        renderPager();
         const allowed = session.hasAccess(); $("staffContent").hidden = !allowed; $("staffAccess").hidden = allowed; if (!allowed) return;
         $("staffRefresh").disabled = session.busy || session.loading || session.detailLoading;
         $("employeeDetailClose").disabled = session.busy;
@@ -73,10 +80,10 @@
         const roleValue = $("employeeRoleFilter").value;
         $("employeeRoleFilter").innerHTML = '<option value="all">Tất cả vai trò</option><option value="none">Chưa gán vai trò</option>' + roleOptions(session.roles);
         $("employeeRoleFilter").value = roleValue === "none" || session.roles.some((r) => r.roleName === roleValue) ? roleValue : "all";
-        $("staffSummary").innerHTML = [["Tổng nhân viên", session.users.length], ["Đang hoạt động", session.users.filter((u) => u.isActive).length], ["Admin đang hoạt động", session.users.filter((u) => u.isActive && u.roles.includes("Admin")).length], ["Tạm khóa", session.users.filter((u) => !u.isActive).length]].map(([name, count]) => `<article><span>${name}</span><strong>${count}</strong></article>`).join("");
+        $("staffSummary").innerHTML = [["Tổng nhân viên", session.summary.total], ["Đang hoạt động", session.summary.active], ["Admin đang hoạt động", session.summary.activeAdmins], ["Tạm khóa", session.summary.inactive]].map(([name, count]) => `<article><span>${name}</span><strong>${count}</strong></article>`).join("");
         const query = $("employeeSearch").value.trim().toLocaleLowerCase("vi"), role = $("employeeRoleFilter").value, state = $("employeeStatusFilter").value;
-        const users = session.users.filter((u) => `${u.fullName} ${u.userName} ${u.email} ${u.phone}`.toLocaleLowerCase("vi").includes(query) && (role === "all" || (role === "none" ? !u.roles.length : u.roles.includes(role))) && (state === "all" || u.isActive === (state === "active")));
-        $("employeeCount").textContent = `${users.length} người`;
+        const users = session.users;
+        $("employeeCount").textContent = `${session.total} người theo bộ lọc`;
         $("employeeList").innerHTML = users.length ? users.map((u) => {
             const name = u.fullName || u.userName;
             const initials = name.trim().split(/\s+/).filter(Boolean).slice(-2).map((part) => part[0]).join("").toLocaleUpperCase("vi");
@@ -162,8 +169,21 @@
     $("staffRefresh").addEventListener("click", () => run(() => session.refresh(), "Đã tải danh sách mới nhất.")); $("addEmployeeButton").addEventListener("click", () => openEmployee());
     $("staffReview").addEventListener("click", () => run(async () => { const done = await session.reviewPending(); message(done ? "Đã đối chiếu thao tác có phản hồi thành công." : "Đã tải danh sách mới. Kiểm tra tài khoản, vai trò và kết quả thao tác trước khi mở khóa."); }));
     $("staffAcknowledge").addEventListener("click", () => confirm("Đã đối chiếu xong?", "Chỉ mở khóa sau khi đối chiếu. Không có API đọc mật khẩu; kiểm tra kết quả đặt lại trước khi thực hiện thao tác khác. Xác nhận không gửi lại yêu cầu ghi.", () => session.acknowledgeReview()));
-    $("employeeFilters").addEventListener("submit", (event) => event.preventDefault()); for (const id of ["employeeSearch", "employeeRoleFilter", "employeeStatusFilter"]) $(id).addEventListener("input", render);
+    $("employeeFilters").addEventListener("submit", (event) => event.preventDefault()); let filterTimer;
+    for (const id of ["employeeSearch", "employeeStatusFilter", "employeeRoleFilter"]) $(id).addEventListener("input", () => {
+        clearTimeout(filterTimer);
+        filterTimer = setTimeout(function applyFilters() {
+            if (session.busy || session.pending) return;
+            if (session.loading) { filterTimer = setTimeout(applyFilters, 100); return; }
+            session.page = 1;
+            const status = $("employeeStatusFilter").value;
+            session.filters = { search: $("employeeSearch").value.trim(), isActive: status === "all" ? "" : String(status === "active") };
+            const role = $("employeeRoleFilter").value; session.filters.role = role === "all" ? "" : role;
+            run(() => session.refresh());
+        }, 300);
+    });
+    for (const [id, delta] of [["staffPrev", -1], ["staffNext", 1]]) $(id).addEventListener("click", () => { if (!locked()) { session.page += delta; run(() => session.refresh()); } });
     document.querySelectorAll("[data-staff-close]").forEach((button) => button.addEventListener("click", () => { if (session.busy) return; clearPasswords(); confirmAction = null; $(button.dataset.staffClose).close(); }));
     document.querySelectorAll("dialog").forEach((dialog) => dialog.addEventListener("cancel", (event) => { if (session.busy) event.preventDefault(); else { clearPasswords(); confirmAction = null; } }));
-    auth.ready.then(async () => { render(); if (!session.hasAccess()) return; const out = await run(() => session.refresh()); if (out.ok && requestedRole && session.roles.some((r) => r.roleName === requestedRole)) { $("employeeRoleFilter").value = requestedRole; render(); } });
+    auth.ready.then(async () => { render(); if (!session.hasAccess()) return; const out = await run(() => session.refresh()); if (out.ok && requestedRole && session.roles.some((r) => r.roleName === requestedRole)) { $("employeeRoleFilter").value = requestedRole; session.filters.role = requestedRole; await run(() => session.refresh()); } });
 })();

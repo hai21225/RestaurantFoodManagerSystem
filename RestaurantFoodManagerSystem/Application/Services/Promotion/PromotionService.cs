@@ -7,6 +7,18 @@ public sealed class PromotionService
 
     public PromotionService(AppDbContext db) => _db = db;
 
+    public async Task<object> GetPageAsync(int page, int pageSize, string? search, bool? active, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        var query = _db.Promotions.AsNoTracking();
+        if (active.HasValue) query = query.Where(x => x.IsActive == active.Value);
+        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.Name.Contains(search.Trim()));
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderByDescending(x => x.StartAt).ThenByDescending(x => x.Id).Skip(skip).Take(pageSize).ToListAsync(ct);
+        var targets = await GetTargetsAsync(rows.Select(x => x.Id).ToList(), ct);
+        return new { items = rows.Select(x => PromotionResponse.From(x, targets.GetValueOrDefault(x.Id))), total, page, pageSize };
+    }
+
     public Task<List<Promotion>> GetAllAsync(CancellationToken ct = default) =>
         GetAllAsync(includeInactive: false, ct);
 
@@ -23,6 +35,29 @@ public sealed class PromotionService
             .Where(x => x.IsActive && x.StartAt <= now && x.EndAt >= now)
             .OrderByDescending(x => x.StartAt)
             .ToListAsync(ct);
+    }
+
+    public async Task<object> GetActivePublicPageAsync(int page, int pageSize, CancellationToken ct = default)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        var now = DateTime.UtcNow;
+        var query = _db.Promotions.AsNoTracking()
+            .Where(x => x.IsActive && x.StartAt <= now && x.EndAt >= now);
+        var total = await query.CountAsync(ct);
+        var rows = await query
+            .OrderByDescending(x => x.StartAt)
+            .ThenByDescending(x => x.Id)
+            .Skip(skip)
+            .Take(pageSize)
+            .ToListAsync(ct);
+        var targets = await GetTargetsAsync(rows.Select(x => x.Id).ToList(), ct);
+        return new
+        {
+            items = rows.Select(x => PromotionResponse.From(x, targets.GetValueOrDefault(x.Id))).ToList(),
+            total,
+            page,
+            pageSize
+        };
     }
 
     public Task<List<Promotion>> GetActiveValidAsync(CancellationToken ct = default)

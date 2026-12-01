@@ -51,7 +51,7 @@ public sealed class ToppingStockTests : TestBase
         var order = await Orders.CreateAsync(new CreateOrderRequest
         {
             TableId = s.Table.TableId,
-            CreatedBy = s.User.Id,
+            CreatedBy = s.Staff.Id,
             Items =
             [
                 new CreateOrderItemRequest
@@ -81,7 +81,7 @@ public sealed class ToppingStockTests : TestBase
             Orders.CreateAsync(new CreateOrderRequest
             {
                 TableId = s.Table.TableId,
-                CreatedBy = s.User.Id,
+                CreatedBy = s.Staff.Id,
                 Items =
                 [
                     new CreateOrderItemRequest
@@ -110,7 +110,7 @@ public sealed class ToppingStockTests : TestBase
         var order = await Orders.CreateAsync(new CreateOrderRequest
         {
             TableId = s.Table.TableId,
-            CreatedBy = s.User.Id,
+            CreatedBy = s.Staff.Id,
             Items =
             [
                 new CreateOrderItemRequest
@@ -126,8 +126,8 @@ public sealed class ToppingStockTests : TestBase
         var cancelled = await Orders.CancelItemAsync(order.OrderId, orderItem.Id, new CancelOrderItemRequest
         {
             Reason = "Khách đổi ý",
-            ReasonCode = OrderItemMutations.CustomerChange,
-            ChangedBy = s.User.Id
+            ReasonCode = "CustomerChange",
+            ChangedBy = s.Staff.Id
         }, CancellationToken.None);
 
         Assert.True(cancelled);
@@ -147,7 +147,7 @@ public sealed class ToppingStockTests : TestBase
         var order = await Orders.CreateAsync(new CreateOrderRequest
         {
             TableId = s.Table.TableId,
-            CreatedBy = s.User.Id,
+            CreatedBy = s.Staff.Id,
             Items =
             [
                 new CreateOrderItemRequest
@@ -163,21 +163,21 @@ public sealed class ToppingStockTests : TestBase
             .OrderByDescending(x => x.Id)
             .FirstAsync();
 
-        CurrentUser.UserId = s.User.Id;
+        CurrentUser.UserId = s.Staff.Id;
         CurrentUser.RoleList.Add(AuthPolicies.Roles.Chef);
 
-        await Kitchen.UpdateItemStatusAsync(kitchenItem.Id, new UpdateKitchenItemStatusRequest
+        await Kitchen.UpdateItemStatusAsync(kitchenItem.Id, new KitchenItemStatusRequest
         {
             Status = KitchenStatuses.Preparing,
-            ChangedBy = s.User.Id
+            ChangedBy = s.Staff.Id
         }, CancellationToken.None);
 
         var orderItem = await Db.OrderItems.FirstAsync(x => x.OrderId == order.OrderId);
         await Orders.CancelItemAsync(order.OrderId, orderItem.Id, new CancelOrderItemRequest
         {
             Reason = "Bếp làm nhầm",
-            ReasonCode = OrderItemMutations.KitchenError,
-            ChangedBy = s.User.Id
+            ReasonCode = "KitchenError",
+            ChangedBy = s.Staff.Id
         }, CancellationToken.None);
 
         await using var verifyDb = NewContext();

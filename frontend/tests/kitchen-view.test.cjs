@@ -8,6 +8,7 @@ const vm = require('node:vm');
 class Element {
     constructor() {
         this.handlers = new Map(); this.attributes = new Map(); this.textContent = ''; this.html = '';
+        this.scrollTop = 0; this.clientHeight = 300; this.lists = [];
         this.hidden = false; this.disabled = false; this.open = false; this.dataset = {}; this.htmlAssignments = 0;
         const classes = new Set();
         this.classList = {
@@ -18,6 +19,7 @@ class Element {
     }
     set innerHTML(value) {
         this.html = value; this.htmlAssignments++;
+        this.lists = [...value.matchAll(/<div class="ticket-list"/g)].map(() => new Element());
         this.actions = [...value.matchAll(/<button\b([^>]*data-kitchen-action="[^"]+"[^>]*)>/g)].map(match => {
             const button = new Element(); button.disabled = /\sdisabled(?:\s|$)/.test(match[1]);
             button.dataset = Object.fromEntries([...match[1].matchAll(/data-(kitchen-action|ticket-id|item-id)="([^"]+)"/g)]
@@ -43,7 +45,7 @@ class Element {
     setAttribute(key, value) { this.attributes.set(key, value); }
     addEventListener(name, handler) { this.handlers.set(name, handler); }
     emit(name, event = {}) { return this.handlers.get(name)?.({ preventDefault() {}, ...event }); }
-    querySelectorAll() { return []; }
+    querySelectorAll(selector) { return selector === ".ticket-list" ? this.lists : []; }
     scrollIntoView() { this.scrolled = true; }
     reset() {}
     focus() {}
@@ -81,6 +83,16 @@ async function page({ fail = false, withTicket = false, loading = false, ticketS
         requests.push(route);
         if (hold) await hold;
         if (failure) throw new Error('Máy chủ gặp lỗi.');
+        if (route.startsWith('/management/kitchen/queue?')) {
+            const q = new URLSearchParams(route.split('?')[1]);
+            const rows = tickets.filter(t => (q.get('priority') !== 'high' || t.priority > 0) && (q.get('priority') !== 'normal' || t.priority === 0)
+                && [t.tableNumber,t.waiterName,...(itemsByTicket[t.kitchenOrderId] || []).map(i=>i.foodName)].join(' ').includes(q.get('search') || ''));
+            rows.sort((a,b)=>context.window.restaurantPreparationTiming.compareTickets(a,b,q.get('sort') || 'oldest'));
+            const waiting = tickets.filter(t=>!['Paid','Cancelled'].includes(orders[t.orderId]?.status)).flatMap(t=>(itemsByTicket[t.kitchenOrderId]||[]).filter(i=>i.status==='Pending').map(i=>({t,i})));
+            return {items: copy(rows), total: rows.length, pending:{count:waiting.length,quantity:waiting.reduce((n,r)=>n+r.i.quantity,0),oldest:waiting.map(r=>r.t.sentAt).sort()[0]}};
+        }
+        const focusMatch = route.match(/^\/management\/kitchen\/orders\/(\d+)$/);
+        if (focusMatch) return copy(tickets.find(t => t.kitchenOrderId === Number(focusMatch[1])));
         if (['/management/kitchen/orders?status=open', '/management/kitchen/orders'].includes(route)) return copy(tickets);
         const itemsMatch = route.match(/^\/management\/kitchen\/orders\/(\d+)\/items$/);
         if (itemsMatch && itemsByTicket[itemsMatch[1]]) return copy(itemsByTicket[itemsMatch[1]]);
@@ -111,8 +123,8 @@ async function page({ fail = false, withTicket = false, loading = false, ticketS
         }
     };
     const window = { restaurantAuth: auth, restaurantApi: api, sessionStorage: storage(), addEventListener() {},
-        setInterval(callback, delay) { intervalDelays.push(delay); if (delay === 5000) poll = callback; if (delay === 1000) clock = callback; return delay; }, clearInterval() {} };
-    const context = vm.createContext({ window, document, Date: FixtureDate });
+        setInterval(callback, delay) { intervalDelays.push(delay); if (delay === 15000) poll = callback; if (delay === 1000) clock = callback; return delay; }, clearInterval() {}, setTimeout, clearTimeout };
+    const context = vm.createContext({ window, document, Date: FixtureDate, URLSearchParams });
     for (const file of ['../js/common/kitchen-session.js', '../js/common/preparation-timing.js', '../js/common/kitchen-printing.js', '../js/common/kitchen-print-controller.js', '../js/pages/kitchen.js']) {
         vm.runInContext(fs.readFileSync(path.join(__dirname, file), 'utf8'), context);
     }
@@ -189,7 +201,7 @@ test('Làm mới lỗi giữ phiếu cũ để xem, khóa xử lý và không gh
 
 test('Đồng hồ Chef ghi rõ cấp phiếu, tick mỗi giây chỉ đổi text và không gọi API/render lại bảng', async () => {
     const p = await page({ withTicket: true, ticketStatus: 'Preparing', startedAt: '2026-11-12T09:55:00' });
-    assert.deepEqual(p.intervalDelays.slice().sort((a, b) => a - b), [1000, 5000]);
+    assert.deepEqual(p.intervalDelays.slice().sort((a, b) => a - b), [1000, 15000]);
     const clocks = p.clocks().filter(node => node.dataset.preparationScope === 'Phiếu đã bắt đầu');
     assert.equal(clocks.length, 1);
     assert.equal(clocks[0].dataset.preparationScope, 'Phiếu đã bắt đầu');
@@ -308,20 +320,22 @@ test('Cảnh báo chưa nhận là toàn cục dù lọc/làn che món; bỏ đ�
     p.node('#kitchenSearch').emit('input', { target: p.node('#kitchenSearch') });
     p.node('#priorityFilters').emit('click', { target: { closest: () => ({ dataset: { kitchenPriority: 'high' } }) } });
     p.node('#kitchenStatusTabs').emit('click', { target: { closest: () => ({ dataset: { kitchenStage: 'preparing' } }) } });
+    await settle();
     assert.equal(p.node('#kitchenWaitingAlert').hidden, false);
     assert.equal(p.node('#kitchenWaitingCount').textContent, initial);
     assert.equal(ticketOrder(p).length, 0);
     const reads = p.requests.length;
     p.node('#kitchenShowWaiting').emit('click');
+    await settle();
     assert.equal(p.node('#kitchenSearch').value, '');
     assert.deepEqual(ticketOrder(p), [10, 20]);
     assert.match(p.node('#kitchenBoard').innerHTML, /class="kitchen-column is-active-status" aria-labelledby="kitchen-column-pending"/);
     assert.equal(p.node('#kitchenBoard').scrolled, true);
-    assert.equal(p.requests.length, reads);
+    assert.ok(p.requests.length > reads);
     assert.equal(p.writes.length, 0);
 });
 
-test('Thứ tự mặc định FIFO độc lập priority, tie theo ID, thiếu mốc cuối; đổi ưu tiên là nhóm rồi FIFO không gọi API', async () => {
+test('Thứ tự mặc định FIFO độc lập priority, tie theo ID, thiếu mốc cuối; đổi ưu tiên đọc lại nhóm rồi FIFO từ server', async () => {
     const tickets = [ticket(30, '2026-11-12T09:04:00Z'), ticket(20, '2026-11-12T09:02:00Z', 1), ticket(10, '2026-11-12T09:02:00Z'),
         ticket(40, '2026-11-12T09:03:00Z', 5), ticket(50, 'invalid', 9)];
     const p = await page(customPageData(tickets, Object.fromEntries(tickets.map(t => [t.kitchenOrderId, [item(t.kitchenOrderId, 'Pending')]]))));
@@ -329,9 +343,10 @@ test('Thứ tự mặc định FIFO độc lập priority, tie theo ID, thiếu 
     assert.match(p.node('#kitchenQueueHint').textContent, /^Phiếu gửi trước đứng trước/);
     const reads = p.requests.length;
     p.node('#kitchenSort').emit('change', { target: { value: 'priority' } });
+    await settle();
     assert.deepEqual(ticketOrder(p), [20, 40, 10, 30, 50]);
     assert.match(p.node('#kitchenQueueHint').textContent, /^Phiếu ưu tiên trước/);
-    assert.equal(p.requests.length, reads);
+    assert.ok(p.requests.length > reads);
     assert.equal(p.writes.length, 0);
 });
 
@@ -373,7 +388,7 @@ test('Giữ focus ở tìm kiếm không ngừng poll nhận phiếu mới; hộ
     const before = p.requests.length;
     await p.poll();
     assert.ok(p.requests.length > before, 'A focused toolbar must not permanently pause new kitchen reads');
-    assert.equal(p.requests.filter(route => route === '/management/kitchen/orders?status=open').length, 2);
+    assert.equal(p.requests.filter(route => route.startsWith('/management/kitchen/queue?')).length, 2);
     assert.equal(p.writes.length, 0);
     p.node('#kitchenActionDialog').showModal();
     const whileDialog = p.requests.length;
@@ -403,4 +418,17 @@ test('In từ cột đang chế biến xem cả món còn xử lý của phiếu
     assert.equal(p.node('#kitchenPrintPreview').innerHTML, '');
     await p.poll(); assert.ok(p.requests.length > reading);
     assert.equal(p.writes.length, 0);
+});
+
+
+test('bounded kitchen lists are keyboard accessible and retain scroll through refresh', async () => {
+    const p = await page({withTicket:true});
+    const board = p.node('#kitchenBoard');
+    assert.match(board.innerHTML, /class="ticket-list" tabindex="0" role="region" aria-label="Danh sách chờ nhận"/);
+    board.lists[0].scrollTop = 180;
+    const before = board.lists[0];
+    p.node('#refreshKitchenButton').emit('click'); await settle();
+    assert.notEqual(board.lists[0], before);
+    assert.equal(board.lists[0].scrollTop, 180);
+    assert.equal(p.writes.length,0);
 });

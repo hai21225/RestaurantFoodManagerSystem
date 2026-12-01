@@ -6,6 +6,11 @@
     };
 
     const state = {
+        page: 1,
+        total: 0,
+        loading: false,
+        version: 0,
+        summary: { empty: 0, serving: 0, reserved: 0, inactive: 0 },
         area: "all",
         status: "active",
         selectedTableId: tablesData.tables[0]?.id || null
@@ -88,13 +93,36 @@
     }
 
     async function loadTables() {
+        const version = ++state.version;
+        state.loading = true;
         refreshTablesButton.disabled = true;
         refreshTablesButton.textContent = "Đang tải...";
+        renderPager();
         try {
-            const [result, areaResult] = await Promise.all([
-                window.restaurantApi.get("/restaurant-tables"),
+            const effectiveStatus = !canManageTables() && ["all", "deleted"].includes(state.status) ? "active" : state.status;
+            const query = new URLSearchParams({
+                page: String(state.page),
+                pageSize: "10",
+                area: state.area,
+                status: effectiveStatus
+            });
+            const [pagedResult, areaResult] = await Promise.all([
+                window.restaurantApi.get(`/restaurant-tables/paged?${query}`),
                 window.restaurantApi.get("/table-areas?includeInactive=true").catch(() => [])
             ]);
+            if (version !== state.version) return;
+
+            const result = Array.isArray(pagedResult?.items) ? pagedResult.items : [];
+            const total = Number.isInteger(pagedResult?.total) ? pagedResult.total : result.length;
+            const last = Math.max(1, Math.ceil(total / 10));
+            if (!result.length && state.page > last) {
+                state.page = last;
+                state.loading = false;
+                return loadTables();
+            }
+
+            state.total = total;
+            state.summary = pagedResult?.summary || null;
 
             const areas = [{ value: "all", label: "Tất cả", isActive: true }];
             for (const area of areaResult) {
@@ -152,31 +180,43 @@
             populateAreaOptions();
             render();
         } catch (error) {
+            if (version !== state.version) return;
             tablesData.tables = [];
+            state.total = 0;
             render();
             restaurantMap.innerHTML = `<div class="empty-state"><strong>Không tải được dữ liệu bàn</strong><span>${error.message}</span></div>`;
         } finally {
-            refreshTablesButton.disabled = false;
-            refreshTablesButton.textContent = "Làm mới";
+            if (version === state.version) {
+                state.loading = false;
+                refreshTablesButton.disabled = false;
+                refreshTablesButton.textContent = "Làm mới";
+                renderPager();
+            }
         }
     }
 
     function getFilteredTables() {
-        return tablesData.tables.filter((table) => {
-            if (!canManageTables() && !table.isActive) return false;
-            const matchArea = state.area === "all" || table.area === state.area;
-            const matchStatus = state.status === "active" ? table.isActive : state.status === "all" || table.status === state.status;
+        return tablesData.tables.filter((table) => canManageTables() || table.isActive);
+    }
 
-            return matchArea && matchStatus;
-        });
+    function renderPager() {
+        const pageEl = document.querySelector("#tablesPage");
+        const prevEl = document.querySelector("#tablesPrev");
+        const nextEl = document.querySelector("#tablesNext");
+        if (!pageEl || !prevEl || !nextEl) return;
+        const last = Math.max(1, Math.ceil(state.total / 10));
+        pageEl.textContent = `Trang ${state.page} / ${last} · ${state.total} bàn · 10 mục/trang`;
+        prevEl.disabled = state.loading || state.page <= 1;
+        nextEl.disabled = state.loading || state.page * 10 >= state.total;
     }
 
     function renderSummary() {
+        const s = state.summary;
         const summary = [
-            { label: "Trống", value: tablesData.tables.filter((table) => table.status === "empty").length },
-            { label: "Có khách", value: tablesData.tables.filter((table) => table.status === "serving").length },
-            { label: "Đang giữ", value: tablesData.tables.filter((table) => table.status === "reserved").length },
-            { label: "Bảo trì", value: tablesData.tables.filter((table) => table.status === "inactive").length }
+            { label: "Trống", value: s ? s.empty : tablesData.tables.filter((table) => table.status === "empty").length },
+            { label: "Có khách", value: s ? s.serving : tablesData.tables.filter((table) => table.status === "serving").length },
+            { label: "Đang giữ", value: s ? s.reserved : tablesData.tables.filter((table) => table.status === "reserved").length },
+            { label: "Bảo trì", value: s ? s.inactive : tablesData.tables.filter((table) => table.status === "inactive").length }
         ];
 
         tablesSummary.innerHTML = summary.map((item) => `
@@ -207,7 +247,7 @@
         const filteredTables = getFilteredTables();
         if (!filteredTables.some((table) => table.id === state.selectedTableId)) state.selectedTableId = filteredTables[0]?.id || null;
 
-        visibleTableCount.textContent = `${filteredTables.length} bàn`;
+        visibleTableCount.textContent = `${state.total} bàn`;
 
         if (!filteredTables.length) {
             restaurantMap.innerHTML = `
@@ -380,7 +420,7 @@
             statusLabel: table.statusLabel
         }));
 
-        window.location.href = `order.html?tableId=${encodeURIComponent(table.id)}&ui=20261112-print1`;
+        window.location.href = `order.html?tableId=${encodeURIComponent(table.id)}&ui=20261201-ten3`;
     }
 
     function openTableDetail() {
@@ -445,13 +485,16 @@
     function render() {
         renderSummary();
         renderFilters();
+        renderPager();
         renderTableCards();
         renderSelectedTable();
     }
 
     refreshTablesButton.addEventListener("click", loadTables);
-    areaFilters.addEventListener("change", () => { state.area = areaFilters.value; render(); });
-    statusFilters.addEventListener("change", () => { state.status = statusFilters.value; render(); });
+    areaFilters.addEventListener("change", () => { state.area = areaFilters.value; state.page = 1; return loadTables(); });
+    statusFilters.addEventListener("change", () => { state.status = statusFilters.value; state.page = 1; return loadTables(); });
+    document.querySelector("#tablesPrev")?.addEventListener("click", () => { if (!state.loading && state.page > 1) { state.page--; return loadTables(); } });
+    document.querySelector("#tablesNext")?.addEventListener("click", () => { if (!state.loading && state.page * 10 < state.total) { state.page++; return loadTables(); } });
 
     addTableButton.addEventListener("click", () => {
         if (!canManageTables()) return;

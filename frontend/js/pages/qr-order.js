@@ -21,16 +21,18 @@
         qrToken: (params.get("qrToken") || "").trim(),
         tableId: Number(params.get("tableId")) || 0,
         tables: [],
+        menuPage:1, menuTotal:0, availableTotal:0, menuLoading:false, menuVersion:0,
         categories: [],
         foods: [],
         selectedCategory: "all",
         search: "",
         cart: [],
-        myOrders: [],
+        myOrders: [], openOrders: [], ordersPage: 1, ordersTotal: 0, ordersLoading: false, ordersError: false, ordersVersion: 0,
         activeDish: null,
         busy: false
     };
 
+    const menuFoods = new Map();
     function showNotice(text, type = "") {
         const el = $("#qrNotice");
         if (!text) {
@@ -49,14 +51,6 @@
             .replace(/[^a-z0-9]+/g, " ").trim();
     }
 
-    function matchesFood(food) {
-        if (!state.search) return true;
-        const name = normalizeSearch(food.foodName);
-        const terms = state.search.split(" ");
-        if (terms.every((term) => name.includes(term))) return true;
-        const initials = name.split(" ").map((w) => w[0] || "").join("");
-        return terms.length === 1 && state.search.length >= 2 && initials.startsWith(state.search);
-    }
 
     function safeImageUrl(rawUrl) {
         if (!rawUrl) return "";
@@ -95,7 +89,7 @@
     function renderCategories() {
         const list = [{ id: "all", name: "Tất cả" }, ...state.categories];
         $("#qrCategoryTabs").innerHTML = list.map((cat) => {
-            const count = cat.id === "all" ? state.foods.length : state.foods.filter((f) => f.categoryId === cat.id).length;
+            const count = cat.id === "all" ? state.availableTotal : cat.count;
             const active = state.selectedCategory === cat.id;
             return `<button type="button" class="v2-pill${active ? " is-active" : ""}" role="tab"
                 aria-selected="${active}" data-category-id="${esc(cat.id)}">${esc(cat.name)} (${count})</button>`;
@@ -103,7 +97,7 @@
     }
 
     function renderMenu() {
-        const visible = state.foods.filter((f) => (state.selectedCategory === "all" || f.categoryId === state.selectedCategory) && matchesFood(f));
+        const visible = state.foods;
         $("#qrFoodCount").textContent = `${visible.length} món`;
         if (!visible.length) {
             $("#qrFoodGrid").innerHTML = '<div class="empty-state"><strong>Không tìm thấy món</strong><span>Thử từ khóa khác hoặc chọn Tất cả.</span></div>';
@@ -137,7 +131,7 @@
         const totalPrice = state.cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
         $("#qrCartCount").textContent = `${totalQty} phần`;
         $("#qrCartTotal").textContent = money(totalPrice);
-        $("#qrSendOrderBtn").disabled = state.busy || !state.cart.length || !state.qrToken;
+        $("#qrSendOrderBtn").disabled = state.busy || state.ordersLoading || state.ordersError || !state.cart.length || !state.qrToken;
         $("#qrClearCartBtn").disabled = state.busy || !state.cart.length;
 
         const openOrder = findOpenOrder();
@@ -164,14 +158,17 @@
     }
 
     function findOpenOrder() {
-        return state.myOrders.find((o) =>
+        return state.openOrders.find((o) =>
             !["Paid", "Cancelled"].includes(o.status) && (!state.tableId || o.tableId === state.tableId)
         ) || null;
     }
 
     function renderMyOrders() {
         const list = state.myOrders;
-        $("#myOrdersCount").textContent = `${list.length} đơn`;
+        $("#myOrdersCount").textContent = `${state.ordersTotal} đơn`;
+        $("#myOrdersPage").textContent = `Trang ${state.ordersPage} / ${Math.max(1, Math.ceil(state.ordersTotal / 10))}`;
+        $("#myOrdersPrev").disabled = state.ordersLoading || state.ordersPage <= 1;
+        $("#myOrdersNext").disabled = state.ordersLoading || state.ordersPage * 10 >= state.ordersTotal;
         if (!list.length) {
             $("#myOrdersList").innerHTML = '<p class="v2-notice">Bạn chưa có đơn hàng nào.</p>';
             return;
@@ -193,24 +190,32 @@
 
     async function loadMyOrders() {
         if (!auth.hasRole("Customer")) {
-            state.myOrders = [];
+            state.myOrders = []; state.openOrders = []; state.ordersTotal = 0;
             renderMyOrders();
             return;
         }
+        const version = ++state.ordersVersion;
+        state.ordersLoading = true; state.ordersError = false; renderMyOrders(); renderCart();
         try {
-            const data = await api.get("/orders/my");
-            state.myOrders = Array.isArray(data) ? data : (data?.items || []);
-            for (const o of state.myOrders) {
-                if (o?.orderId && !["Paid", "Cancelled"].includes(o.status)) {
-                    window.restaurantRealtime?.joinOrder(o.orderId);
-                }
-            }
-            renderMyOrders();
-            renderCart();
-        } catch (_) {
-            // Keep existing orders if transient error
-        }
+            const [data, active] = await Promise.all([
+                api.get(`/orders/my?page=${state.ordersPage}&pageSize=10`),
+                state.tableId ? api.get(`/orders/my?status=open&tableId=${state.tableId}&page=1&pageSize=2`) : Promise.resolve({items:[],total:0})
+            ]);
+            if (version !== state.ordersVersion) return;
+            if (!Array.isArray(data.items) || !Array.isArray(active.items) || !Number.isInteger(data.total) || !Number.isInteger(active.total)) throw new Error("Không đọc được danh sách đơn.");
+            if (active.total > 1) throw new Error("Bàn có nhiều đơn đang mở. Vui lòng liên hệ nhân viên trước khi gọi thêm.");
+            if (!data.items.length && state.ordersPage > 1) { state.ordersPage = Math.max(1, Math.ceil(data.total / 10)); return loadMyOrders(); }
+            state.myOrders = data.items; state.ordersTotal = data.total; state.openOrders = active.items;
+            for (const order of state.openOrders) window.restaurantRealtime?.joinOrder(order.orderId);
+        } catch (error) {
+            if (version !== state.ordersVersion) return;
+            state.ordersError = true; state.openOrders = [];
+            showNotice(error.message || "Không tải được đơn hiện tại. Hãy làm mới trước khi gửi gọi món.", "error");
+        } finally { if (version === state.ordersVersion) { state.ordersLoading = false; renderMyOrders(); renderCart(); } }
     }
+    for (const [id, delta] of [["#myOrdersPrev", -1], ["#myOrdersNext", 1]]) $(id).addEventListener("click", () => {
+        if (!state.ordersLoading) { state.ordersPage += delta; loadMyOrders(); }
+    });
 
     async function verifyQrToken(token, expectedTableId = 0) {
         const cleaned = String(token ?? "").trim();
@@ -235,31 +240,39 @@
         }
     }
 
-    async function loadMenu() {
-        try {
-            const menu = await api.get("/menu");
-            state.categories = (Array.isArray(menu) ? menu : []).map((c) => ({ id: String(c.categoryId), name: c.categoryName }));
-            state.foods = (Array.isArray(menu) ? menu : []).flatMap((c) =>
-                (c.foods || []).filter((f) => (f.sizes || []).length).map((f) => ({ ...f, categoryId: String(c.categoryId) }))
-            );
-            renderCategories();
-            renderMenu();
-        } catch (_) {
-            // Keep existing menu if transient error
-        }
+    function renderMenuPager() {
+        $("#menuPage").textContent = `Trang ${state.menuPage} / ${Math.max(1, Math.ceil(state.menuTotal / 10))} · ${state.menuTotal} món`;
+        $("#menuPrev").disabled = state.menuLoading || state.menuPage <= 1;
+        $("#menuNext").disabled = state.menuLoading || state.menuPage * 10 >= state.menuTotal;
     }
+    async function loadMenu() {
+        const version = ++state.menuVersion; state.menuLoading = true; renderMenuPager();
+        try {
+            const q = new URLSearchParams({page:String(state.menuPage),pageSize:"10",search:state.search});
+            if (state.selectedCategory !== "all") q.set("categoryId",state.selectedCategory);
+            const data = await api.get(`/menu/paged?${q}`);
+            if (version !== state.menuVersion) return;
+            const last = Math.max(1, Math.ceil(data.total / 10));
+            if (state.menuPage > last) { state.menuPage = last; return loadMenu(); }
+            state.categories = data.categories.map(c=>({id:String(c.categoryId),name:c.categoryName,count:c.count}));
+            state.availableTotal=data.categories.reduce((sum,c)=>sum+c.count,0); state.menuTotal=data.total;
+            state.foods=data.items.flatMap(c=>c.foods.map(f=>({...f,categoryId:String(c.categoryId)})));
+            for (const [id] of menuFoods) if (!state.cart.some(item=>item.foodId===id)) menuFoods.delete(id);
+            state.foods.forEach(food=>menuFoods.set(food.foodId,food));
+            renderCategories(); renderMenu();
+        } catch (error) { if (version === state.menuVersion) showNotice(error.message || "Không tải được thực đơn.","error"); }
+        finally { if (version === state.menuVersion) { state.menuLoading = false; renderMenuPager(); } }
+    }
+    let menuSearchTimer;
+    for (const [id,delta] of [["#menuPrev",-1],["#menuNext",1]]) $(id).addEventListener("click",()=>{if (!state.menuLoading) {state.menuPage+=delta;loadMenu();}});
 
     async function loadInitialData() {
         try {
-            const [tables, menu] = await Promise.all([
+            const [tables] = await Promise.all([
                 api.get("/public/tables"),
-                api.get("/menu")
+                loadMenu()
             ]);
             state.tables = Array.isArray(tables) ? tables : [];
-            state.categories = (Array.isArray(menu) ? menu : []).map((c) => ({ id: String(c.categoryId), name: c.categoryName }));
-            state.foods = (Array.isArray(menu) ? menu : []).flatMap((c) =>
-                (c.foods || []).filter((f) => (f.sizes || []).length).map((f) => ({ ...f, categoryId: String(c.categoryId) }))
-            );
             if (state.qrToken) {
                 await verifyQrToken(state.qrToken, state.tableId);
             }
@@ -273,7 +286,7 @@
     }
 
     function openDishDialog(foodId) {
-        const food = state.foods.find((f) => f.foodId === foodId);
+        const food = menuFoods.get(foodId);
         if (!food) return;
         state.activeDish = food;
         $("#qrDishForm").reset();
@@ -328,13 +341,12 @@
         const btn = event.target.closest("[data-category-id]");
         if (!btn) return;
         state.selectedCategory = btn.dataset.categoryId;
-        renderCategories();
-        renderMenu();
+        state.menuPage = 1; loadMenu();
     });
 
     $("#qrSearchInput").addEventListener("input", (event) => {
         state.search = normalizeSearch(event.target.value);
-        renderMenu();
+        clearTimeout(menuSearchTimer); menuSearchTimer = setTimeout(()=>{ state.menuPage=1;loadMenu(); },300);
     });
 
     $("#qrFoodGrid").addEventListener("click", (event) => {
@@ -400,7 +412,7 @@
         const cartItem = state.cart[idx];
         if (!cartItem) return;
         if (delta > 0 && cartItem.toppings?.length) {
-            const food = state.foods.find((f) => f.foodId === cartItem.foodId);
+            const food = menuFoods.get(cartItem.foodId);
             for (const entry of cartItem.toppings) {
                 const topping = food?.toppings?.find((t) => t.toppingId === entry.toppingId);
                 if (topping && topping.stockQuantity != null) {
@@ -423,7 +435,7 @@
     });
 
     $("#qrSendOrderBtn").addEventListener("click", async () => {
-        if (state.busy || !state.cart.length || !state.qrToken) return;
+        if (state.busy || state.ordersLoading || state.ordersError || !state.cart.length || !state.qrToken) return;
         const openOrder = findOpenOrder();
         if (!openOrder && !state.tableId) {
             showNotice("Vui lòng chọn bàn trước khi gửi gọi món.", "error");
@@ -483,12 +495,12 @@
     });
 
     window.restaurantQrCart = {
-        canAdd: () => Boolean(state.qrToken) && !state.busy && state.foods.length > 0,
+        canAdd: () => Boolean(state.qrToken) && !state.busy && state.availableTotal > 0,
         chooseSuggestedDish: async (foodId, sizeId) => {
             if (!window.restaurantQrCart.canAdd()) return false;
-            await loadMenu();
-            if (!window.restaurantQrCart.canAdd()) return false;
-            const food = state.foods.find(entry => entry.foodId === foodId && (entry.sizes || []).some(size => size.sizeId === sizeId));
+            const data = await api.get(`/menu/paged?foodId=${foodId}&pageSize=1`);
+            const food = data.items.flatMap(c=>c.foods).find(entry=>entry.foodId === foodId && entry.sizes.some(size=>size.sizeId === sizeId));
+            if (food) menuFoods.set(food.foodId,food);
             if (!food) return false;
             openDishDialog(foodId);
             return true;

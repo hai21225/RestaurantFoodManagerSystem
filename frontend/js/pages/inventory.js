@@ -1,6 +1,7 @@
 (function () {
     const { WarehouseSession, stockSnapshot } = window.restaurantWarehouse;
     const session = new WarehouseSession({ api: window.restaurantApi, auth: window.restaurantAuth, storage: window.sessionStorage, mode: "inventory" });
+    session.pagedInventory = true;
     const ui = window.restaurantWarehouseUi.createPage(session, render);
     const { $, esc, quantity, time, locked } = ui;
     const statuses = { Available: "Bình thường", OutOfStock: "Đánh dấu hết hàng", Spoiled: "Hỏng / hết hạn" };
@@ -28,14 +29,15 @@
             <p class="warehouse-hint">Lượng tồn là số ghi sổ. Chỉ điều chỉnh sau khi kiểm tra thực tế; mỗi thay đổi cần ghi lý do.</p>`;
     }
     function render() {
+        $("stockPage").textContent = `Trang ${session.stockPage} / ${Math.max(1, Math.ceil(session.stockTotal / 10))} · ${session.stockTotal} nguyên liệu`;
+        $("stockPrev").disabled = locked() || session.stockPage <= 1;
+        $("stockNext").disabled = locked() || session.stockPage * 10 >= session.stockTotal;
         const term = $("inventorySearch").value.trim().toLocaleLowerCase("vi"), view = $("inventoryView").value;
         const low = new Map(session.lowStock.map((i) => [i.ingredientId, i]));
-        const rows = session.inventory.map((stock) => ({ stock, ingredient: session.ingredients.find((i) => i.ingredientId === stock.ingredientId), alert: low.get(stock.ingredientId) }))
-            .filter(({ stock, ingredient, alert }) => `${ingredient?.name || ""} #${stock.ingredientId}`.toLocaleLowerCase("vi").includes(term)
-                && (view === "all" || (view === "low" ? Boolean(alert) : alert?.stockStatus === view)));
-        $("inventoryCount").textContent = `${rows.length} nguyên liệu`;
-        $("inventorySummary").innerHTML = [["Dòng tồn kho", session.inventory.length], ["Cần kho xử lý", session.lowStock.length],
-            ["Báo hỏng", session.lowStock.filter((i) => i.stockStatus === "Spoiled").length], ["Hết theo sổ", session.lowStock.filter((i) => i.isOutOfStock).length]]
+        const rows = session.inventory.map((stock) => ({ stock, ingredient: session.ingredients.find((i) => i.ingredientId === stock.ingredientId), alert: low.get(stock.ingredientId) }));
+        $("inventoryCount").textContent = `${session.stockTotal} nguyên liệu theo bộ lọc`;
+        $("inventorySummary").innerHTML = [["Dòng tồn kho", session.stockSummary?.total ?? 0], ["Cần kho xử lý", session.stockSummary?.low ?? 0],
+            ["Báo hỏng", session.stockSummary?.spoiled ?? 0], ["Hết theo sổ", session.stockSummary?.empty ?? 0]]
             .map(([label, value]) => `<span><strong>${value}</strong> ${label.toLocaleLowerCase("vi")}</span>`).join("");
         if (!rows.some(({ stock }) => stock.ingredientId === selectedStockId)) selectedStockId = rows[0]?.stock.ingredientId || null;
         $("inventoryList").innerHTML = rows.length ? rows.map(({ stock, ingredient, alert }) => `<button type="button" class="inventory-stock-row${selectedStockId === stock.ingredientId ? " is-selected" : ""}" data-stock="${stock.ingredientId}" aria-pressed="${selectedStockId === stock.ingredientId}">
@@ -44,8 +46,6 @@
             <strong class="stock-row-quantity">${quantity(stock.quanlity)}</strong><span class="stock-row-unit">${esc(ingredient?.unit || "—")}</span><span class="warehouse-row-arrow" aria-hidden="true">›</span>
             </button>`).join("") : '<p class="warehouse-empty">Không có nguyên liệu phù hợp.</p>';
         renderStockDetail(rows.find(({ stock }) => stock.ingredientId === selectedStockId));
-        const options = '<option value="">Tất cả</option>' + session.ingredients.map((i) => `<option value="${i.ingredientId}">${esc(i.name)} (#${i.ingredientId})</option>`).join("");
-        if (options !== ingredientOptions) { const selected = $("ledgerIngredient").value; $("ledgerIngredient").innerHTML = options; $("ledgerIngredient").value = selected; ingredientOptions = options; }
         $("ledgerRows").innerHTML = session.ledger.items.map((row) => `<tr><td>${time(row.createdAt)}</td><td>${esc(row.ingredientName || `#${row.ingredientId}`)}</td><td>${esc(types[row.type] || row.type)}</td>
             <td>${quantity(row.quanlity)} ${esc(row.unit)}</td><td>${quantity(row.quanlityBefore)} → ${quantity(row.quanlityAfter)} ${esc(row.unit)}</td>
             <td>${esc(references[row.referenceType] || row.referenceType || "—")}${row.referenceId ? ` #${row.referenceId}` : ""}<br>${esc(row.note)}</td><td>#${row.createdBy}</td></tr>`).join("") || '<tr><td colspan="7">Không có biến động theo bộ lọc.</td></tr>';
@@ -54,7 +54,16 @@
         $("ledgerNext").disabled = session.loading || session.busy || session.ledger.page * session.ledger.pageSize >= session.ledger.total;
         $("adjustSubmit").disabled = locked();
     }
-    $("inventorySearch").addEventListener("input", render); $("inventoryView").addEventListener("change", render);
+    let stockTimer;
+    function applyStockFilters() {
+        if (session.busy || session.pending) return;
+        if (session.loading) { stockTimer = setTimeout(applyStockFilters, 100); return; }
+        session.stockPage = 1;
+        session.stockFilters = { search: $("inventorySearch").value.trim(), view: $("inventoryView").value };
+        ui.run(() => session.refresh());
+    }
+    for (const id of ["inventorySearch", "inventoryView"]) $(id).addEventListener("input", () => { clearTimeout(stockTimer); stockTimer = setTimeout(applyStockFilters, 300); });
+    for (const [id, delta] of [["stockPrev", -1], ["stockNext", 1]]) $(id).addEventListener("click", () => { if (!locked()) { session.stockPage += delta; ui.run(() => session.refresh()); } });
     $("inventoryList").addEventListener("click", (event) => {
         const row = event.target.closest("[data-stock]");
         if (!row) return;

@@ -122,6 +122,19 @@ public sealed class CashierShiftService
         return CashierShiftResponse.From(shift, name);
     }
 
+    public async Task<object> GetPageAsync(int page, int pageSize, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        var query = _db.CashierShifts.AsNoTracking();
+        var total = await query.CountAsync(ct);
+        var rows = await (from shift in query.OrderByDescending(x => x.OpenedAt).ThenByDescending(x => x.ShiftId).Skip(skip).Take(pageSize)
+            join user in _db.Users.AsNoTracking() on shift.CashierUserId equals user.Id into users
+            from user in users.DefaultIfEmpty()
+            orderby shift.OpenedAt descending, shift.ShiftId descending
+            select new { shift, name = user != null ? user.UserFullName : null }).ToListAsync(ct);
+        return new { items = rows.Select(x => CashierShiftResponse.From(x.shift, x.name)), total, page, pageSize };
+    }
+
     public async Task<List<CashierShiftResponse>> GetListAsync(CancellationToken ct)
     {
         return await (

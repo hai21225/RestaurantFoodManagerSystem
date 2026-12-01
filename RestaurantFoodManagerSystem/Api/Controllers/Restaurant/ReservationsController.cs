@@ -4,6 +4,18 @@ using Microsoft.AspNetCore.Mvc;
 [ApiController, Route("api/reservations")]
 public sealed class ReservationsController : ControllerBase
 {
+    [Authorize(Policy = AuthPolicies.PosOperator)]
+    [HttpGet("paged")]
+    public async Task<IActionResult> Page([FromQuery] ReservationListQuery query, [FromServices] ReservationService service,
+        int page = 1, int pageSize = 10, string? search = null, CancellationToken ct = default) =>
+        Ok(await service.GetPageAsync(query, page, pageSize, search, false, false, ct));
+
+    [Authorize(Policy = AuthPolicies.CustomerOnly)]
+    [HttpGet("my/paged")]
+    public async Task<IActionResult> MyPage([FromQuery] ReservationListQuery query, [FromServices] ReservationService service,
+        int page = 1, int pageSize = 10, bool upcoming = false, CancellationToken ct = default) =>
+        Ok(await service.GetPageAsync(query, page, pageSize, null, true, upcoming, ct));
+
     [Authorize(Policy = AuthPolicies.CustomerOrPos)]
     [HttpPost]
     public async Task<IActionResult> Create(

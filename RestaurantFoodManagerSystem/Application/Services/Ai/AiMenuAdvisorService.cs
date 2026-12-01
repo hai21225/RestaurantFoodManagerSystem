@@ -57,7 +57,7 @@ public sealed partial class AiMenuAdvisorService(AppDbContext db, IQwenOpenAiCli
         var messages = new List<QwenChatMessage>
         {
             new("system", """
-            Bạn là trợ lý tư vấn món của nhà hàng Sahara. Chọn và ưu tiên món/size từ catalog hiện tại, mỗi đề xuất có lý do riêng dựa trên thông tin được cung cấp.
+            Bạn là trợ lý tư vấn món của nhà hàng. Chọn và ưu tiên món/size từ catalog hiện tại, mỗi đề xuất có lý do riêng dựa trên thông tin được cung cấp.
             Chỉ trả JSON hoàn chỉnh dạng {"recommendations":[{"sizeId":123,"reason":"Phù hợp sở thích món gà bạn đã nêu."}]}.
             Mỗi lý do chỉ giải thích đặc điểm hoặc sở thích liên quan tới đúng món đó; không nhắc món khác, khẩu phần, số khách hoặc cam kết ngân sách. Không suy ra size phù hợp nhóm từ số người.
             Mỗi sizeId là số nguyên thuộc catalog, xuất hiện tối đa một lần. Không trả quantity, tên/giá tự sinh, advice hoặc văn bản ngoài JSON.
