@@ -69,8 +69,8 @@
             <div class="ai-drawer-shell">
                 <div class="ai-drawer-header">
                     <div>
-                        <p class="eyebrow">Trợ lý thực đơn Sahara</p>
-                        <h2 id="aiDrawerTitle">Gợi ý món phù hợp</h2>
+                        <p class="eyebrow">Gợi ý món phù hợp</p>
+                        <h2 id="aiDrawerTitle">trợ lí AI donghai</h2>
                         <small style="color:var(--muted,#74695f);">Đối chiếu món và công thức hiện có; hãy báo nhân viên nếu có dị ứng</small>
                     </div>
                     <button class="dialog-close-button" type="button" id="aiDrawerCloseBtn" aria-label="Đóng">×</button>

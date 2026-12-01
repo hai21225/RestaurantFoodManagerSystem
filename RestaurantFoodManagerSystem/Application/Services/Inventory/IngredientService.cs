@@ -8,6 +8,34 @@ public sealed class IngredientService
 
     public IngredientService(AppDbContext db) => _db = db;
 
+    public async Task<object> GetPageAsync(int page, int pageSize, string? search, bool? active, string? stockStatus, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        if (stockStatus is not (null or "" or "all" or "Available" or "OutOfStock" or "Spoiled")) throw new ArgumentException("Trạng thái nguyên liệu không hợp lệ.");
+        var query = _db.Ingredients.AsNoTracking();
+        var activeCount = await query.CountAsync(i => i.IsActive, ct);
+        var inactiveCount = await query.CountAsync(i => !i.IsActive, ct);
+        var recipeCount = await _db.Recipes.CountAsync(r => r.IsActive, ct);
+        if (active.HasValue) query = query.Where(i => i.IsActive == active.Value);
+        if (!string.IsNullOrEmpty(stockStatus) && stockStatus != "all") query = query.Where(i => i.StockStatus == stockStatus);
+        if (!string.IsNullOrWhiteSpace(search)) { var term = search.Trim().ToLower(); query = query.Where(i => i.Name.ToLower().Contains(term) || i.Unit.ToLower().Contains(term)); }
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(i => i.Name).ThenBy(i => i.IngredientId).Skip(skip).Take(pageSize).ToListAsync(ct);
+        return new { page, pageSize, total, items = rows.Select(IngredientResponse.From), summary = new { active = activeCount, inactive = inactiveCount, recipes = recipeCount } };
+    }
+
+    private async Task<(bool Recipes, bool Ledger, bool Purchases)> ReadUsageAsync(int ingredientId, CancellationToken ct) => (
+        await _db.RecipeIngredients.AsNoTracking().AnyAsync(x => x.IngredientId == ingredientId, ct),
+        await _db.InventoryTransactions.AsNoTracking().AnyAsync(x => x.IngredientId == ingredientId, ct),
+        await _db.PurchaseOrderItems.AsNoTracking().AnyAsync(x => x.IngredientId == ingredientId, ct));
+
+    public async Task<bool> IsUnitLockedAsync(int ingredientId, CancellationToken ct)
+    {
+        if (!await _db.Ingredients.AnyAsync(i => i.IngredientId == ingredientId, ct)) throw new KeyNotFoundException("Ingredient not found");
+        var usage = await ReadUsageAsync(ingredientId, ct);
+        return usage.Recipes || usage.Ledger || usage.Purchases;
+    }
+
     public Task<List<Ingredient>> GetAllAsync(CancellationToken ct = default) =>
         GetAllAsync(includeInactive: false, ct);
 
@@ -116,15 +144,7 @@ public sealed class IngredientService
         string newUnit,
         CancellationToken ct)
     {
-        var usedInRecipe = await _db.RecipeIngredients
-            .AsNoTracking()
-            .AnyAsync(x => x.IngredientId == ingredientId, ct);
-        var hasLedger = await _db.InventoryTransactions
-            .AsNoTracking()
-            .AnyAsync(x => x.IngredientId == ingredientId, ct);
-        var hasPurchaseHistory = await _db.PurchaseOrderItems
-            .AsNoTracking()
-            .AnyAsync(x => x.IngredientId == ingredientId, ct);
+        var (usedInRecipe, hasLedger, hasPurchaseHistory) = await ReadUsageAsync(ingredientId, ct);
 
         if (!usedInRecipe && !hasLedger && !hasPurchaseHistory)
         {

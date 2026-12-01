@@ -3,14 +3,14 @@
     const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
     const money = (value) => typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("vi-VN")}đ` : "—";
     const statusLabel = (value) => ({ Pending: "Chờ bếp nhận", SentToKitchen: "Đã gửi bếp", Accepted: "Phiếu đã được nhận", Preparing: "Bếp đang làm", Ready: "Sẵn sàng phục vụ", Completed: "Bếp đã hoàn tất", Paid: "Đã thanh toán", Cancelled: "Đã hủy" }[value] || value || "Chưa rõ");
-    const state = { foods: [], categories: [], category: "all", search: "", cart: [], dish: null, mutation: null };
+    const state = { menuPage: 1, menuTotal: 0, availableTotal: 0, menuLoading: false, menuVersion: 0, foods: [], categories: [], category: "all", search: "", cart: [], dish: null, mutation: null };
     const api = window.restaurantApi;
     const auth = window.restaurantAuth;
     const pos = window.restaurantPos;
     const timing = window.restaurantPreparationTiming;
     // Chỉ mở bàn được chọn rõ trên URL; mục Đặt món luôn trở về khung chọn bàn.
     const tableId = new URLSearchParams(window.location.search).get("tableId");
-    const session = new pos.OrderSession({ tableId, api, auth, storage: window.sessionStorage });
+    const session = new pos.OrderSession({ tableId, api, auth, storage: window.sessionStorage, paged: true });
     const dialog = $("#orderMutationDialog");
     const dishDialog = $("#sizeDialog");
     let sentVersion = "";
@@ -22,7 +22,8 @@
     const isReservedLocked = () => session.loaded && session.table?.status === "Reserved" && !session.order;
     const hasTableContext = () => session.isOperator() && session.table?.isActive && session.table.status !== "Maintenance" && !isReservedLocked() && (session.loaded || session.loading);
     const locked = () => !session.loaded || session.loading || session.busy || Boolean(session.pending) || session.hasExtraPending() || !session.isOperator() || closed() || !session.table?.isActive || session.table.status === "Maintenance" || (!session.order && session.table.status !== "Available");
-    const findFood = (sizeId) => state.foods.find((food) => food.sizes.some((size) => size.sizeId === sizeId));
+    const menuFoods = new Map();
+    const findFood = (sizeId) => [...menuFoods.values()].find((food) => food.sizes.some((size) => size.sizeId === sizeId));
 
     function message(text, error = false) {
         $("#orderMessage").textContent = text;
@@ -70,7 +71,7 @@
         $("#retryOrderButton").hidden = !ownPending;
         $("#retryOrderButton").disabled = session.busy || session.loading;
         $("#pendingTableLink").hidden = !session.pending || ownPending;
-        if (session.pending) $("#pendingTableLink").href = `order.html?tableId=${encodeURIComponent(session.pending.tableId)}&ui=20261112-print1`;
+        if (session.pending) $("#pendingTableLink").href = `order.html?tableId=${encodeURIComponent(session.pending.tableId)}&ui=20261201-ten3`;
         $("#orderNoteInput").disabled = isLocked || Boolean(session.order);
         $("#cartList").querySelectorAll("button, input").forEach((input) => { input.disabled = isLocked; });
         $("#foodGrid").querySelectorAll("button").forEach((button) => { button.disabled = isLocked; });
@@ -198,7 +199,7 @@
 
     function renderCategories() {
         $("#categoryCount").textContent = `${state.categories.length} mục`;
-        $("#categoryList").innerHTML = [{ id: "all", name: "Tất cả" }, ...state.categories].map((category) => `<button type="button" class="category-button${state.category === category.id ? " is-active" : ""}" data-category-id="${escapeHtml(category.id)}"><strong>${escapeHtml(category.name)}</strong><small>${category.id === "all" ? state.foods.length : state.foods.filter((food) => food.categoryId === category.id).length}</small></button>`).join("");
+        $("#categoryList").innerHTML = [{ id: "all", name: "Tất cả" }, ...state.categories].map((category) => `<button type="button" class="category-button${state.category === category.id ? " is-active" : ""}" data-category-id="${escapeHtml(category.id)}"><strong>${escapeHtml(category.name)}</strong><small>${category.id === "all" ? state.availableTotal : category.count}</small></button>`).join("");
     }
 
     function normalizeSearch(value) {
@@ -207,18 +208,9 @@
             .replace(/[^a-z0-9]+/g, " ").trim();
     }
 
-    function matchesFood(food) {
-        if (!state.search) return true;
-        const name = normalizeSearch(food.foodName);
-        const terms = state.search.split(" ");
-        if (terms.every((term) => name.includes(term))) return true;
-        // Chữ đầu theo thứ tự tên món: bll = Bò lúc lắc, cchs = Cơm chiên hải sản.
-        const initials = name.split(" ").map((word) => word[0] || "").join("");
-        return terms.length === 1 && state.search.length >= 2 && initials.startsWith(state.search);
-    }
 
     function renderFoods() {
-        const foods = state.foods.filter((food) => (state.category === "all" || food.categoryId === state.category) && matchesFood(food));
+        const foods = state.foods;
         $("#foodCount").textContent = `${foods.length} món`;
         $("#foodGrid").innerHTML = foods.length ? foods.map((food) => {
             const priceSize = food.sizes.find((size) => size.isDefault) || food.sizes[0];
@@ -238,18 +230,33 @@
         $("#foodGrid").querySelectorAll("[data-food-image]").forEach((image) => image.addEventListener("error", () => { image.hidden = true; }));
     }
 
+    function renderMenuPager() {
+        $("#menuPage").textContent = `Trang ${state.menuPage} / ${Math.max(1, Math.ceil(state.menuTotal / 10))} · ${state.menuTotal} món`;
+        $("#menuPrev").disabled = state.menuLoading || state.menuPage <= 1;
+        $("#menuNext").disabled = state.menuLoading || state.menuPage * 10 >= state.menuTotal;
+    }
     async function loadMenu() {
         if (!hasTableContext()) return;
-        $("#foodGrid").innerHTML = '<div class="empty-state"><strong>Đang tải thực đơn…</strong></div>';
+        const version = ++state.menuVersion; state.menuLoading = true; renderMenuPager();
         try {
-            const menu = await api.get("/menu");
-            state.categories = menu.map((category) => ({ id: String(category.categoryId), name: category.categoryName }));
-            state.foods = menu.flatMap((category) => category.foods.filter((food) => food.sizes.length).map((food) => ({ ...food, categoryId: String(category.categoryId) })));
+            const q = new URLSearchParams({page: String(state.menuPage), pageSize:"10", search:state.search});
+            if (state.category !== "all") q.set("categoryId", state.category);
+            const data = await api.get(`/menu/paged?${q}`);
+            if (version !== state.menuVersion) return;
+            const last = Math.max(1, Math.ceil(data.total / 10));
+            if (state.menuPage > last) { state.menuPage = last; return loadMenu(); }
+            state.categories = data.categories.map(c => ({id:String(c.categoryId),name:c.categoryName,count:c.count}));
+            state.availableTotal = data.categories.reduce((sum,c)=>sum+c.count,0); state.menuTotal = data.total;
+            state.foods = data.items.flatMap(c => c.foods.map(f => ({...f,categoryId:String(c.categoryId)})));
+            for (const [id, food] of menuFoods) if (!state.cart.some(item => food.sizes.some(size => size.sizeId === item.sizeId))) menuFoods.delete(id);
+            state.foods.forEach(food => menuFoods.set(food.foodId,food));
             renderCategories(); renderFoods(); renderCart();
         } catch (error) {
-            $("#foodGrid").innerHTML = `<div class="empty-state"><strong>Không tải được thực đơn</strong><span>${escapeHtml(error.message)}</span></div>`;
-        }
+            if (version === state.menuVersion) $("#foodGrid").innerHTML = `<div class="empty-state"><strong>Không tải được thực đơn</strong><span>${escapeHtml(error.message)}</span></div>`;
+        } finally { if (version === state.menuVersion) { state.menuLoading = false; renderMenuPager(); } }
     }
+    let menuSearchTimer;
+    for (const [id, delta] of [["#menuPrev",-1],["#menuNext",1]]) $(id).addEventListener("click",()=>{ if (!state.menuLoading) { state.menuPage += delta; loadMenu(); } });
 
     function renderCart() {
         $("#cartItemCount").textContent = `${state.cart.length} món`;
@@ -294,7 +301,7 @@
 
     function openDish(foodId) {
         if (locked()) return;
-        const food = state.foods.find((item) => item.foodId === foodId);
+        const food = menuFoods.get(foodId);
         if (!food) return;
         state.dish = food;
         $("#dishForm").reset();
@@ -392,9 +399,9 @@
 
     $("#categoryList").addEventListener("click", (event) => {
         const button = event.target.closest("[data-category-id]");
-        if (button) { state.category = button.dataset.categoryId; renderCategories(); renderFoods(); }
+        if (button) { state.category = button.dataset.categoryId; state.menuPage = 1; loadMenu(); }
     });
-    $("#foodSearchInput").addEventListener("input", (event) => { state.search = normalizeSearch(event.target.value); renderFoods(); });
+    $("#foodSearchInput").addEventListener("input", (event) => { state.search = normalizeSearch(event.target.value); clearTimeout(menuSearchTimer); menuSearchTimer = setTimeout(()=>{ state.menuPage = 1; loadMenu(); },300); });
     $("#foodGrid").addEventListener("click", (event) => { const button = event.target.closest("[data-food-id]"); if (button) openDish(Number(button.dataset.foodId)); });
     function getCartToppingUsage(toppingId) {
         return state.cart.reduce((sum, item) => {
@@ -468,7 +475,7 @@
     $("#retryOrderButton").addEventListener("click", () => runMutation(() => session.resume()));
     $("#refreshOrderButton").addEventListener("click", async () => { await refresh(); await loadMenu(); });
     $("#orderEntryRetry").addEventListener("click", async () => { await refresh(); await loadMenu(); });
-    $("#chooseTableButton").addEventListener("click", () => { window.location.href = "tables.html?ui=20261112-print1"; });
+    $("#chooseTableButton").addEventListener("click", () => { window.location.href = "tables.html?ui=20261201-ten3"; });
     $("#cartDock").addEventListener("click", () => { $(".cart-panel").classList.add("is-open"); $("#closeCartButton").focus(); });
     $("#closeCartButton").addEventListener("click", () => { $(".cart-panel").classList.remove("is-open"); $("#cartDock").focus(); });
     $("#sentOrderItems").addEventListener("click", (event) => {
@@ -506,7 +513,7 @@
         } catch (error) { $("#orderHistoryContent").textContent = error.message; }
     });
     $("#closeOrderHistory").addEventListener("click", () => $("#orderHistoryDialog").close());
-    $("#orderToolsButton").addEventListener("click", () => { if (session.order && !session.pending) location.href = `order-tools.html?orderId=${session.order.orderId}&ui=20261112-print1`; });
+    $("#orderToolsButton").addEventListener("click", () => { if (session.order && !session.pending) location.href = `order-tools.html?orderId=${session.order.orderId}&ui=20261201-ten3`; });
     window.addEventListener("restaurant:auth-changed", render);
     if (session.pending && ["create", "add"].includes(session.pending.kind) && session.pending.tableId === session.tableId) {
         state.cart = session.pending.body.items.map((item) => ({ ...item }));
@@ -542,12 +549,12 @@
         if (!session.busy && !session.loading && !dialog.open && !dishDialog.open && !$("#orderHistoryDialog").open) refresh(true);
     });
     window.restaurantOrderCart = {
-        canAdd: () => hasTableContext() && !locked() && state.foods.length > 0,
+        canAdd: () => hasTableContext() && !locked() && state.availableTotal > 0,
         chooseSuggestedDish: async (foodId, sizeId) => {
             if (!window.restaurantOrderCart.canAdd()) return false;
-            await loadMenu();
-            if (!window.restaurantOrderCart.canAdd()) return false;
-            const food = state.foods.find(entry => entry.foodId === foodId && (entry.sizes || []).some(size => size.sizeId === sizeId));
+            const data = await api.get(`/menu/paged?foodId=${foodId}&pageSize=1`);
+            const food = data.items.flatMap(c=>c.foods).find(entry=>entry.foodId === foodId && entry.sizes.some(size=>size.sizeId === sizeId));
+            if (food) menuFoods.set(food.foodId,food);
             if (!food) return false;
             openDish(foodId);
             return true;

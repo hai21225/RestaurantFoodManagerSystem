@@ -1,7 +1,7 @@
 (function () {
     const auth = window.restaurantAuth;
     const { ReportingSession, periods } = window.restaurantReporting;
-    const session = new ReportingSession({ api: window.restaurantApi, auth });
+    const session = new ReportingSession({ api: window.restaurantApi, auth, paged: true });
     const $ = (id) => document.getElementById(id);
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const money = (value) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ`;
@@ -78,6 +78,10 @@
     function renderProfitability() {
         const prof = session.profitability;
         $("exportProfitability").disabled = !prof || session.profitabilityLoading || session.exporting;
+        $("profitPager").hidden = !prof;
+        $("profitPrev").disabled = !prof || session.profitabilityLoading || session.exporting || prof.page <= 1;
+        $("profitNext").disabled = !prof || session.profitabilityLoading || session.exporting || prof.page * 10 >= prof.total;
+        $("profitPage").textContent = prof ? `Trang ${prof.page} / ${Math.max(1, Math.ceil(prof.total / 10))} · ${prof.total} dòng` : "";
         if (!prof) {
             $("profitabilityWarning").hidden = true;
             $("profitabilitySummary").innerHTML = "";
@@ -97,7 +101,7 @@
             ["Lợi nhuận gộp", money(prof.totalGrossProfit), "Doanh thu trừ giá vốn"],
             ["Biên lợi nhuận gộp", `${Number(prof.grossMarginPct ?? 0).toFixed(1)}%`, "Tỷ suất lợi nhuận gộp"]
         ].map(([label, value, note]) => `<article class="summary-tile"><span>${label}</span><strong>${esc(value)}</strong><small>${note}</small></article>`).join("");
-        $("profitabilityHint").textContent = `${prof.items.length} dòng món/kích cỡ · ${periods[prof.period] || prof.period}`;
+        $("profitabilityHint").textContent = `${prof.total} dòng món/kích cỡ trong kỳ · ${periods[prof.period] || prof.period}`;
         $("profitabilityRows").innerHTML = renderDishRows(prof.items);
     }
     function render() {
@@ -156,6 +160,17 @@
         finally { render(); }
     }
     async function load() { return loadActiveTab(); }
+    for (const [id, delta] of [["profitPrev", -1], ["profitNext", 1]]) $(id).addEventListener("click", async () => {
+        const report = session.profitability;
+        if (!report || session.profitabilityLoading || session.exporting) return;
+        const page = report.page + delta;
+        if (page < 1 || (page - 1) * 10 >= report.total) return;
+        try {
+            const task = session.loadProfitability(session.profitabilityApplied, page); render();
+            await task; message();
+        } catch (error) { message(error.message, true); }
+        finally { render(); }
+    });
     $("reportFilters").addEventListener("submit", (event) => { event.preventDefault(); if (!session.revenueLoading && !session.topDishesLoading && !session.profitabilityLoading && !session.exporting) load(); });
     document.querySelectorAll("[data-report-tab]").forEach((button) => button.addEventListener("click", () => {
         if (!session.hasAccess() || activeTab === button.dataset.reportTab) return;

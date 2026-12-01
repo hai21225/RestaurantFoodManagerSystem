@@ -1,5 +1,5 @@
 const {test}=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), path=require('node:path');
-const context=vm.createContext({window:{}});
+const context=vm.createContext({window:{},URLSearchParams});
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/common/catalog-session.js'),'utf8'),context);
 const {CatalogSession,ingredientSnapshot,recipeSnapshot,pendingKey}=context.window.restaurantCatalog;
 const copy=x=>JSON.parse(JSON.stringify(x));
@@ -131,4 +131,35 @@ test('GET chi tiết cũ về muộn không thay bản đang xem',async()=>{
 test('Không lưu được pending thì không gửi POST; mã không hợp lệ không gọi HTTP',async()=>{
     const b=setup();await b.session.refresh();b.saved.setItem=()=>{throw new Error('Storage full');};await assert.rejects(b.session.command('createRecipe',null,recipeData),/Không lưu được/);assert.equal(writes(b).length,0);assert.equal(b.session.pending,null);
     await b.session.refresh();await assert.rejects(b.session.command('createRecipe',31,recipeData),e=>e.status===400);await assert.rejects(b.session.ingredientUsage(0),e=>e.status===400);
+});
+
+
+test('paged catalog chỉ tải tab hiện tại và kiểm tra usage bằng một GET',async()=>{
+    const {session,server,calls}=setup();session.paged=true;session.filters={active:'true'};
+    server.get=async url=>{
+        if(url.includes('/usage'))return {locked:true,reason:'Đã sử dụng'};
+        assert.ok(url.startsWith('/management/ingredients/paged?'));
+        return {items:server.ingredients.slice(0,1),total:21,summary:{active:21,inactive:2,recipes:43}};
+    };
+    await session.refresh();
+    assert.equal(calls.length,1);assert.equal(session.total,21);assert.equal(session.sizes.length,0);
+    assert.equal((await session.ingredientUsage(1)).locked,true);assert.equal(calls.length,2);
+});
+
+test('paged createRecipe chỉ đọc nguyên liệu theo ID, không tải toàn bảng ingredients', async () => {
+    const { session, server, calls } = setup();
+    session.paged = true;
+    session.tab = 'recipes';
+    server.get = async (url) => {
+        if (url.startsWith('/management/recipes/catalog?')) {
+            return { items: [{ sizeId: 12, foodId: 1, foodName: 'Cơm', sizeName: 'Hộp', isActive: true, foodIsActive: true }], recipes: [], foods: server.foods, total: 1, summary: { active: 2, inactive: 1, recipes: 1 } };
+        }
+        if (url === '/management/ingredients/1') return copy(server.ingredients[0]);
+        throw new Error('Unexpected GET ' + url);
+    };
+    await session.refresh();
+    await session.command('createRecipe', null, recipeData);
+    assert.equal(calls.some(c => c.url === '/management/ingredients?includeInactive=true'), false);
+    assert.ok(calls.some(c => c.url === '/management/ingredients/1'));
+    assert.equal(writes({ calls }).length, 1);
 });

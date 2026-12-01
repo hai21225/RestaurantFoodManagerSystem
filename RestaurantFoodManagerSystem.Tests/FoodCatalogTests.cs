@@ -6,6 +6,32 @@ namespace RestaurantFoodManagerSystem.Tests;
 /// <summary>Pins the repository-based services (Food, Category, FoodSize, Topping, FoodTopping).</summary>
 public sealed class FoodCatalogTests : TestBase
 {
+    [Fact]
+    public async Task FoodPage_FiltersBeforePaging_AndKeepsLegacyList()
+    {
+        var category = SeedCategory();
+        for (var i = 0; i < 25; i++) SeedFood(category.CategoryId);
+        SeedFood(category.CategoryId, isActive: false);
+        var first = await Foods.GetPageAsync(1, 20, null, category.CategoryId, "active");
+        var second = await Foods.GetPageAsync(2, 20, null, category.CategoryId, "active");
+        Assert.Equal(25, first.Total);
+        Assert.Equal(20, first.Items.Count);
+        Assert.Equal(5, second.Items.Count);
+        Assert.Empty(first.Items.Select(x => x.FoodId).Intersect(second.Items.Select(x => x.FoodId)));
+        var found = await Foods.GetPageAsync(1, 20, $"FD-{second.Items[0].FoodId:D3}", null, "active");
+        Assert.Equal(second.Items[0].FoodId, Assert.Single(found.Items).FoodId);
+        Assert.Equal(26, (await Foods.GetAllFoodsAsync(true)).Count);
+    }
+
+    [Theory]
+    [InlineData(0, 20, "active")]
+    [InlineData(1, 101, "active")]
+    [InlineData(1, 20, "unknown")]
+    public async Task FoodPage_RejectsInvalidQuery(int page, int pageSize, string status)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => Foods.GetPageAsync(page, pageSize, null, null, status));
+    }
+
     // ============================ FOOD ============================
 
     [Fact]

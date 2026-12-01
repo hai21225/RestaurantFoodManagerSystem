@@ -20,7 +20,7 @@ function setup({ role = 'WarehouseManager', mode = 'purchases', saved = storage(
         if (url === '/management/inventory') return copy(server.inventory);
         if (url === '/management/ingredients') return copy(server.ingredients);
         if (url === '/management/inventory/low-stock') return copy(server.low);
-        if (url.startsWith('/management/inventory-transactions?')) return { page: 1, pageSize: 20, total: 1, items: [{ id: 1, quanlity: 1.25, quanlityBefore: 10, quanlityAfter: 11.25, unit: 'kg', note: 'Thử' }] };
+        if (url.startsWith('/management/inventory-transactions?')) return { page: 1, pageSize: 10, total: 1, items: [{ id: 1, quanlity: 1.25, quanlityBefore: 10, quanlityAfter: 11.25, unit: 'kg', note: 'Thử' }] };
         if (url === '/management/suppliers') return copy(server.suppliers);
         if (url.startsWith('/management/suppliers/')) return copy(server.suppliers.find((s) => s.supplierId === Number(url.split('/').at(-1))));
         if (url === '/management/purchase-orders') return copy(server.purchases);
@@ -176,4 +176,56 @@ test('yêu cầu user khác không khôi phục, user cũ reload phải review l
     const saved = storage(); saved.setItem('restaurant.warehousePending', JSON.stringify({ userId: 999, kind: 'adjust' })); assert.equal(setup({ saved }).session.pending, null);
     saved.setItem('restaurant.warehousePending', JSON.stringify({ userId: 8, kind: 'adjust', id: 1, reviewed: true, accepted: false, body: { quantity: 1, note: 'Test' } }));
     const b = setup({ saved, mode: 'inventory' }); assert.equal(b.session.pending.reviewed, false); assert.throws(() => b.session.acknowledgeReview());
+});
+
+
+test('paged inventory chỉ đọc một trang và giữ metadata thống kê server', async () => {
+    const {session, server, calls} = setup({mode:'inventory'});
+    session.pagedInventory = true; session.stockPage = 2; session.stockFilters = {search:'Gạo', view:'low'};
+    server.get = async url => {
+        assert.ok(url.startsWith('/management/inventory/paged?'));
+        const q = new URL(url, 'http://test').searchParams;
+        assert.equal(q.get('page'), '2'); assert.equal(q.get('search'), 'Gạo');
+        return {items:[{stock:server.inventory[0], ingredient:server.ingredients[0], alert:null}], total:21, summary:{total:45,low:3,spoiled:1,empty:0}};
+    };
+    await session.loadInventory();
+    assert.equal(calls.length, 1); assert.equal(session.stockTotal,21);
+    assert.equal(session.stockSummary.total,45); assert.equal(session.inventory.length,1);
+});
+
+test('paged purchases và suppliers có query độc lập, không preload nguyên liệu', async () => {
+    const {session, server, calls} = setup(); session.pagedPurchases = true;
+    session.purchasePage = 2; session.supplierPage = 3;
+    server.get = async url => {
+        const q = new URL(url, 'http://test');
+        if (q.pathname.endsWith('/purchase-orders/paged')) {
+            assert.equal(q.searchParams.get('page'),'2');
+            return {items:server.purchases,total:21,summary:{draft:21,received:0,cancelled:0}};
+        }
+        assert.ok(q.pathname.endsWith('/suppliers/paged'));
+        assert.equal(q.searchParams.get('page'),'3');
+        return {items:server.suppliers,total:41,activeCount:30};
+    };
+    await session.loadPurchases();
+    assert.equal(calls.length,2); assert.equal(session.purchaseTotal,21);
+    assert.equal(session.supplierTotal,41); assert.equal(session.ingredients.length,0);
+});
+
+test('paged createPurchase kiểm tra đúng NCC và nguyên liệu theo ID, không tải toàn mảng', async () => {
+    const { session, server, calls } = setup();
+    session.pagedPurchases = true;
+    server.get = async (url) => {
+        if (url.startsWith('/management/purchase-orders/paged?')) return { items: [], total: 0, summary: { draft: 0, received: 0, cancelled: 0 } };
+        if (url.startsWith('/management/suppliers/paged?')) return { items: [], total: 0, activeCount: 1 };
+        if (url === '/management/suppliers/1') return copy(server.suppliers[0]);
+        if (url === '/management/ingredients/1') return copy(server.ingredients[0]);
+        if (url === '/management/purchase-orders/4') return { id: 4, supplierId: 1, status: 'Draft', totalAmount: 12345, items: [] };
+        throw new Error('Unexpected GET ' + url);
+    };
+    const created = await session.command('createPurchase', null, purchaseData);
+    assert.equal(created.id, 4);
+    assert.equal(calls.some(c => c.url === '/management/suppliers'), false);
+    assert.equal(calls.some(c => c.url === '/management/ingredients'), false);
+    assert.ok(calls.some(c => c.url === '/management/suppliers/1'));
+    assert.ok(calls.some(c => c.url === '/management/ingredients/1'));
 });

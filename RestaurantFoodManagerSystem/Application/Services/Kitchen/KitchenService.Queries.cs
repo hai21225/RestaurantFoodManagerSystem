@@ -23,63 +23,37 @@ public sealed partial class KitchenService
         string? status = null,
         DateTime? since = null,
         int? page = null,
-        int? pageSize = null)
+        int? pageSize = null,
+        List<int>? ticketIds = null)
     {
         var openOnly = string.Equals(status, "open", StringComparison.OrdinalIgnoreCase);
 
-        var rows = await (
-            from ko in _db.KitchenOrders.AsNoTracking()
-            join o in _db.Orders.AsNoTracking() on ko.OrderId equals o.OrderId
-            join t in _db.RestaurantTables.AsNoTracking() on o.TableId equals t.TableId into tableGroup
-            from t in tableGroup.DefaultIfEmpty()
-            join u in _db.Users.AsNoTracking() on o.CreatedBy equals u.Id into userGroup
-            from u in userGroup.DefaultIfEmpty()
-            where !openOnly ||
-                  (ko.Status != KitchenStatuses.Completed && ko.Status != KitchenStatuses.Cancelled)
-            orderby ko.Priority, ko.SentAt
-            select new { ko, TableNumber = t.TableNumber, WaiterName = u.UserFullName })
-            .ToListAsync(ct);
-
-        // B6: lọc theo mốc thời gian — chỉ giữ phiếu có thay đổi (gửi mới / bắt đầu / xong).
-        // C-21: `since` phải bắt được cả thay đổi trạng thái MÓN, không chỉ mốc của phiếu.
+        var query = from ko in _db.KitchenOrders.AsNoTracking()
+                    join o in _db.Orders.AsNoTracking() on ko.OrderId equals o.OrderId
+                    join t in _db.RestaurantTables.AsNoTracking() on o.TableId equals t.TableId into tableGroup
+                    from t in tableGroup.DefaultIfEmpty()
+                    join u in _db.Users.AsNoTracking() on o.CreatedBy equals u.Id into userGroup
+                    from u in userGroup.DefaultIfEmpty()
+                    where !openOnly || (ko.Status != KitchenStatuses.Completed && ko.Status != KitchenStatuses.Cancelled)
+                    select new { ko, TableNumber = t.TableNumber, WaiterName = u.UserFullName };
+        if (ticketIds is not null) query = query.Where(r => ticketIds.Contains(r.ko.KitchenOrderId));
         if (since.HasValue)
         {
             var mark = since.Value;
-
-            var byTicketMark = rows
-                .Where(r => r.ko.SentAt > mark
-                         || (r.ko.StartedAt.HasValue && r.ko.StartedAt.Value > mark)
-                         || (r.ko.CompletedAt.HasValue && r.ko.CompletedAt.Value > mark))
-                .Select(r => r.ko.KitchenOrderId)
-                .ToHashSet();
-
-            var ticketIds = rows.Select(r => r.ko.KitchenOrderId).ToList();
-            var byItemMark = new HashSet<int>();
-            if (ticketIds.Count > 0)
-            {
-                byItemMark = (await (
-                    from history in _db.OrderItemStatusHistories.AsNoTracking()
-                    join ki in _db.KitchenOrderItems.AsNoTracking() on history.OrderItemId equals ki.OrderItemId
-                    where history.CreatedAt > mark
-                      && ticketIds.Contains(ki.KitchenOrderId)
-                    select ki.KitchenOrderId)
-                    .Distinct()
-                    .ToListAsync(ct)).ToHashSet();
-            }
-
-            rows = rows
-                .Where(r => byTicketMark.Contains(r.ko.KitchenOrderId)
-                         || byItemMark.Contains(r.ko.KitchenOrderId))
-                .ToList();
+            query = query.Where(r => r.ko.SentAt > mark || r.ko.StartedAt > mark || r.ko.CompletedAt > mark
+                || (from history in _db.OrderItemStatusHistories
+                    join item in _db.KitchenOrderItems on history.OrderItemId equals item.OrderItemId
+                    where history.CreatedAt > mark && item.KitchenOrderId == r.ko.KitchenOrderId select history).Any());
         }
-
+        query = query.OrderBy(r => r.ko.Priority).ThenBy(r => r.ko.SentAt).ThenBy(r => r.ko.KitchenOrderId);
         if (page.HasValue || pageSize.HasValue)
         {
             var skip = Paging.ResolveSkip(page ?? 1, pageSize ?? Paging.DefaultPageSize);
-            rows = rows.Skip(skip).Take(pageSize ?? Paging.DefaultPageSize).ToList();
+            query = query.Skip(skip).Take(pageSize ?? Paging.DefaultPageSize);
         }
-
-        var itemCounts = await _db.KitchenOrderItems.AsNoTracking()
+        var rows = await query.ToListAsync(ct);
+        var selectedIds = rows.Select(r => r.ko.KitchenOrderId).ToList();
+        var itemCounts = await _db.KitchenOrderItems.AsNoTracking().Where(x => selectedIds.Contains(x.KitchenOrderId))
             .GroupBy(x => x.KitchenOrderId)
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
@@ -93,6 +67,45 @@ public sealed partial class KitchenService
             return dto;
         }).ToList();
     }
+
+    public async Task<object> GetQueueAsync(int page, int pageSize, string? search, string? priority, string? sort, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        if (priority is not (null or "all" or "high" or "normal")) throw new ArgumentException("Invalid priority");
+        if (sort is not (null or "oldest" or "priority")) throw new ArgumentException("Invalid sort");
+        var query = _db.KitchenOrders.AsNoTracking().Where(x => x.Status != KitchenStatuses.Completed && x.Status != KitchenStatuses.Cancelled);
+        if (priority == "high") query = query.Where(x => x.Priority > 0);
+        if (priority == "normal") query = query.Where(x => x.Priority == 0);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(k => (from o in _db.Orders
+                join t in _db.RestaurantTables on o.TableId equals t.TableId
+                join u in _db.Users on o.CreatedBy equals u.Id
+                where o.OrderId == k.OrderId && (t.TableNumber.Contains(term) || u.UserFullName.Contains(term)) select o).Any()
+                || (from ki in _db.KitchenOrderItems join oi in _db.OrderItems on ki.OrderItemId equals oi.Id
+                    join fs in _db.FoodSizes on oi.SizeId equals fs.SizeId join f in _db.Foods on fs.FoodId equals f.FoodId
+                    where ki.KitchenOrderId == k.KitchenOrderId && f.FoodName.Contains(term) select ki).Any());
+        }
+        var total = await query.CountAsync(ct);
+        var ordered = sort == "priority" ? query.OrderBy(x => x.Priority > 0 ? 0 : 1).ThenBy(x => x.SentAt).ThenBy(x => x.KitchenOrderId)
+            : query.OrderBy(x => x.SentAt).ThenBy(x => x.KitchenOrderId);
+        var ids = await ordered.Skip(skip).Take(pageSize).Select(x => x.KitchenOrderId).ToListAsync(ct);
+        var items = ids.Count == 0 ? new List<KitchenOrderResponse>() : await GetOrdersAsync(ct, ticketIds: ids);
+        var byId = items.ToDictionary(x => x.KitchenOrderId);
+        var pendingQuery = from item in _db.KitchenOrderItems.AsNoTracking()
+            join ticket in _db.KitchenOrders on item.KitchenOrderId equals ticket.KitchenOrderId
+            join order in _db.Orders on ticket.OrderId equals order.OrderId
+            where ticket.Status != KitchenStatuses.Completed && ticket.Status != KitchenStatuses.Cancelled
+                && order.Status != OrderStatuses.Paid && order.Status != OrderStatuses.Cancelled && item.Status == "Pending"
+            select new { item.Quanlity, ticket.SentAt };
+        var pending = await pendingQuery.GroupBy(x => 1).Select(g => new { count = g.Count(), quantity = g.Sum(x => x.Quanlity), oldest = g.Min(x => x.SentAt) }).FirstOrDefaultAsync(ct);
+        return new { items = ids.Select(id => byId[id]), total, page, pageSize, pending };
+
+    }
+
+    public async Task<KitchenOrderResponse?> GetTicketAsync(int id, CancellationToken ct) =>
+        (await GetOrdersAsync(ct, ticketIds: new List<int> { id })).FirstOrDefault();
 
     /// <summary>
     /// Danh sách món của phiếu bếp (Nhóm C/GĐ7). Bổ sung <c>foodName</c>/<c>sizeName</c>/<c>quantity</c>

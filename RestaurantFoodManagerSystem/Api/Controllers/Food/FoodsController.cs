@@ -25,6 +25,12 @@ public class FoodsController : ControllerBase
         (User.Identity?.IsAuthenticated ?? false) &&
         (User.IsInRole(AuthPolicies.Roles.Admin) || User.IsInRole(AuthPolicies.Roles.WarehouseManager));
 
+    [Authorize(Policy = AuthPolicies.WarehouseDesk)]
+    [HttpGet("paged")]
+    public async Task<IActionResult> GetPage(int page = 1, int pageSize = 10, string? search = null,
+        int? categoryId = null, string status = "active", CancellationToken ct = default) =>
+        Ok(await _foodService.GetPageAsync(page, pageSize, search, categoryId, status, ct));
+
     [AllowAnonymous]
     [HttpGet]
     public async Task<IActionResult> GetAll(

@@ -4,7 +4,7 @@
     display: flex;
     flex-direction: column;
     background: var(--bg);
-    color: var(--ink);
+    color: var(--text);
 }
 
 .v2-public-topbar {
@@ -23,7 +23,7 @@
     align-items: center;
     gap: 12px;
     text-decoration: none;
-    color: var(--ink);
+    color: var(--text);
 }
 
 .v2-public-brand-mark {
@@ -45,7 +45,7 @@
     line-height: 1.1;
 }
 
-.v2-public-brand span {
+.v2-public-brand > div > span {
     font-size: 13px;
     color: var(--muted);
 }
@@ -98,7 +98,7 @@
 .v2-promo-card p {
     margin: 0;
     font-size: 14px;
-    color: var(--ink);
+    color: var(--text);
 }
 
 .v2-promo-meta {
@@ -134,7 +134,7 @@
     border-radius: 999px;
     border: 1px solid var(--line);
     background: var(--surface);
-    color: var(--ink);
+    color: var(--text);
     font-weight: 600;
     font-size: 14px;
     cursor: pointer;
@@ -153,7 +153,7 @@
     border-radius: 10px;
     border: 1px solid var(--line);
     background: #fcf9f4;
-    color: var(--ink);
+    color: var(--text);
     font-size: 15px;
 }
 
@@ -226,7 +226,7 @@
     border-radius: 8px;
     background: #fcf9f4;
     border: 1px solid var(--line);
-    color: var(--ink);
+    color: var(--text);
 }
 
 .v2-table-list {
@@ -254,7 +254,7 @@
     font-size: 12px;
     font-weight: 700;
     background: var(--surface-strong);
-    color: var(--ink);
+    color: var(--text);
 }
 
 .v2-badge.is-available,
@@ -293,7 +293,7 @@
 .v2-field label {
     font-size: 13px;
     font-weight: 700;
-    color: var(--ink);
+    color: var(--text);
 }
 
 .v2-field input,
@@ -304,7 +304,7 @@
     border-radius: 10px;
     border: 1px solid var(--line);
     background: #fcf9f4;
-    color: var(--ink);
+    color: var(--text);
     font-family: inherit;
     font-size: 15px;
 }
@@ -413,7 +413,7 @@
     border-radius: 10px;
     border: 1px solid var(--line);
     background: var(--surface);
-    color: var(--ink);
+    color: var(--text);
     font-weight: 700;
     font-size: 16px;
     cursor: pointer;

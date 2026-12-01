@@ -15,6 +15,32 @@ public sealed class PurchaseOrderService
         _logger = logger;
     }
 
+    public async Task<object> GetPageAsync(int page, int pageSize, string? search, string? status, string? month, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        if (!string.IsNullOrEmpty(status) && status is not ("Draft" or "Received" or "Cancelled")) throw new ArgumentException("Trạng thái phiếu không hợp lệ.");
+        var all = _db.PurchaseOrders.AsNoTracking();
+        var summary = new { draft = await all.CountAsync(p => p.Status == "Draft", ct), received = await all.CountAsync(p => p.Status == "Received", ct), cancelled = await all.CountAsync(p => p.Status == "Cancelled", ct) };
+        var query = from p in all join supplier in _db.Suppliers.AsNoTracking() on p.SupplierId equals supplier.SupplierId
+                    select new { purchase = p, supplier.Name };
+        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.purchase.Status == status);
+        if (!string.IsNullOrWhiteSpace(month))
+        {
+            if (!DateTime.TryParseExact(month, "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var start)) throw new ArgumentException("Tháng lọc không hợp lệ.");
+            var end = start.AddMonths(1).AddHours(-7); start = start.AddHours(-7);
+            query = query.Where(x => x.purchase.OrderedAt >= start && x.purchase.OrderedAt < end);
+        }
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower(); var id = int.TryParse(term.TrimStart('#'), out var parsed) ? parsed : 0;
+            query = query.Where(x => x.purchase.Id == id || x.Name.ToLower().Contains(term));
+        }
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderByDescending(x => x.purchase.OrderedAt).ThenByDescending(x => x.purchase.Id).Skip(skip).Take(pageSize).ToListAsync(ct);
+        var items = rows.Select(x => new { x.purchase.Id, x.purchase.SupplierId, supplierName = x.Name, x.purchase.Status, x.purchase.TotalAmount, x.purchase.OrderedAt, x.purchase.ReceivedAt, x.purchase.CreatedBy });
+        return new { page, pageSize, total, items, summary };
+    }
+
     public Task<List<PurchaseOrder>> GetAllAsync(CancellationToken ct) =>
         _db.PurchaseOrders.AsNoTracking().OrderByDescending(x => x.OrderedAt).ToListAsync(ct);
 

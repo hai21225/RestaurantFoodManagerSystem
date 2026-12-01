@@ -46,8 +46,14 @@ async function page(name, query = "", { failPurchase = false, failRecipe = false
             this.inventory = [{ ingredientId: 2, quanlity: 12.5, updatedAt: "2026-11-11T10:00:00Z" }, { ingredientId: 3, quanlity: 2, updatedAt: null }];
             this.ingredients = [{ ingredientId: 2, name: "Gạo <A>", unit: "kg", minimumStock: 5, stockStatus: "Available", isActive: true }, { ingredientId: 3, name: "Thịt bò", unit: "kg", minimumStock: 4, stockStatus: "Spoiled", isActive: true }];
             this.lowStock = [{ ingredientId: 3, stockStatus: "Spoiled", shortage: 2, unit: "kg" }];
-            this.ledgerFilters = {}; this.ledger = { items: [], page: 1, pageSize: 20, total: 0 };
+            this.ledgerFilters = {}; this.ledger = { items: [], page: 1, pageSize: 10, total: 0 };
             this.purchases = [detail(10), detail(11)]; this.suppliers = [{ supplierId: 1, name: "NCC A", isActive: true }];
+            this.stockPage = 1; this.stockTotal = this.inventory.length;
+            this.stockSummary = {total: 2, low: 1, spoiled: 1, empty: 0};
+            this.purchasePage = 1; this.purchaseTotal = this.purchases.length;
+            this.purchaseSummary = {draft: 1, received: 1, cancelled: 0};
+            this.supplierPage = 1; this.supplierTotal = this.suppliers.length;
+            this.supplierRows = this.suppliers; this.supplierActiveCount = 1;
             this.purchase = null; this.reads = []; this.commands = [];
         }
         assertAccess() {}

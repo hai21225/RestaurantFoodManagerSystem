@@ -14,6 +14,12 @@ public class FoodToppingsController : ControllerBase
     }
 
 
+    [Authorize(Policy = AuthPolicies.WarehouseDesk)]
+    [HttpGet("paged")]
+    public Task<object> Page(int foodId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] string? search = null) =>
+        _foodToppingService.GetPageAsync(foodId, page, pageSize, search, ct);
+
     // GET /api/foods/5/toppings
     [Authorize(Policy = AuthPolicies.Authenticated)]
     [HttpGet]

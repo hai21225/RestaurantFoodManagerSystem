@@ -4,6 +4,11 @@ using Microsoft.AspNetCore.Mvc;
 [ApiController, Route("api/orders")]
 public sealed class OrdersController : ControllerBase
 {
+    [Authorize(Policy = AuthPolicies.PosOrCashier)]
+    [HttpGet("queue")]
+    public async Task<IActionResult> Queue([FromQuery] OrderListQuery query, [FromServices] OrderService service, CancellationToken ct) =>
+        Ok(await service.GetQueueAsync(query, ct));
+
     // Bếp cũng cần đọc chi tiết đơn để hiển thị phiếu bếp; không được sửa (các action ghi vẫn dùng policy hẹp hơn).
     [Authorize(Policy = AuthPolicies.PosKitchenOrCustomer)]
     [HttpGet("{id:int}")] public async Task<IActionResult> Get(int id, [FromServices] OrderService service, CancellationToken ct) => (await service.GetAsync(id, ct)) is { } x ? Ok(x) : NotFound();

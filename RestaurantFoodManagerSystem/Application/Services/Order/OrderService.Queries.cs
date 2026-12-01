@@ -191,6 +191,17 @@ public sealed partial class OrderService
     /// Danh sách đơn có lọc + phân trang cho <c>GET /api/orders</c> (P1).
     /// Lấy kèm <c>tableNumber</c> (join bàn) và <c>itemCount</c> (đếm dòng món) trong cùng truy vấn.
     /// </summary>
+    public async Task<object> GetQueueAsync(OrderListQuery query, CancellationToken ct)
+    {
+        query.Status ??= "open";
+        if (query.Status is not ("open" or "ready-group" or "kitchen-group")) throw new ArgumentException("Bộ lọc hàng chờ không hợp lệ.");
+        var page = await GetListAsync(query, ct);
+        var open = _db.Orders.AsNoTracking().Where(o => o.Status != OrderStatuses.Paid && o.Status != OrderStatuses.Cancelled);
+        var ready = await open.CountAsync(o => o.Status == OrderStatuses.Ready || o.Status == OrderStatuses.Completed, ct);
+        var totalOpen = await open.CountAsync(ct);
+        return new { page.Items, page.Total, page.Page, page.PageSize, readyTotal = ready, kitchenTotal = totalOpen - ready };
+    }
+
     public Task<PagedResponse<OrderListItemResponse>> GetMyOrdersAsync(OrderListQuery query, CancellationToken ct = default)
     {
         if (_currentUser.UserId is not int customerUserId)
@@ -213,11 +224,17 @@ public sealed partial class OrderService
         var fromDate = query.From;
         var toDate = query.To;
 
+        var search = query.Search?.Trim().ToLower();
+        var searchId = int.TryParse(search?.Replace("ord-", ""), out var parsedId) ? parsedId : 0;
         var filtered =
             from o in _db.Orders.AsNoTracking()
             join t in _db.RestaurantTables.AsNoTracking() on o.TableId equals t.TableId into tables
             from t in tables.DefaultIfEmpty()
-            where (status == null || o.Status.ToLower() == status)
+            where (status == null || o.Status.ToLower() == status
+                || (status == "open" && o.Status != OrderStatuses.Paid && o.Status != OrderStatuses.Cancelled)
+                || (status == "ready-group" && (o.Status == OrderStatuses.Ready || o.Status == OrderStatuses.Completed))
+                || (status == "kitchen-group" && (o.Status == OrderStatuses.Pending || o.Status == OrderStatuses.SentToKitchen || o.Status == OrderStatuses.Preparing)))
+               && (search == null || search == "" || o.OrderId == searchId || (t != null && t.TableNumber.ToLower().Contains(search)))
                && (tableId == null || o.TableId == tableId)
                && (fromDate == null || o.CreatedAt >= fromDate)
                && (toDate == null || o.CreatedAt <= toDate)

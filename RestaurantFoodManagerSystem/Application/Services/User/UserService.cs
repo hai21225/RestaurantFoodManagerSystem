@@ -75,6 +75,42 @@ public class UserService
     /// Danh sách nhân viên/khách hàng kèm tên role (GĐ6/A2, V2) — phục vụ <c>GET /api/users</c>.
     /// Đọc 3 bảng rồi ghép trong bộ nhớ để tránh N+1.
     /// </summary>
+    public async Task<object> GetPageAsync(int page, int pageSize, string? userType, string? role,
+        bool? isActive, string? search, CancellationToken ct = default)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        if (userType is not (null or "all" or "staff" or "customer")) throw new ArgumentException("Loại tài khoản không hợp lệ.");
+        var links = from ur in _db.UserRoles.AsNoTracking()
+                    join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.RoleId
+                    select new { ur.UserId, r.RoleName };
+        var query = _db.Users.AsNoTracking();
+        if (userType == "customer") query = query.Where(u => links.Any(r => r.UserId == u.Id && r.RoleName == "Customer"));
+        if (userType == "staff") query = query.Where(u => !links.Any(r => r.UserId == u.Id && r.RoleName == "Customer"));
+        var summaryTotal = await query.CountAsync(ct);
+        var summaryActive = await query.CountAsync(u => u.IsActive, ct);
+        var adminIds = await _db.Users.AsNoTracking().Where(u => u.IsActive && links.Any(r => r.UserId == u.Id && r.RoleName == "Admin")).Select(u => u.Id).ToListAsync(ct);
+        if (isActive.HasValue) query = query.Where(u => u.IsActive == isActive.Value);
+        if (role == "none") query = query.Where(u => !links.Any(r => r.UserId == u.Id));
+        else if (!string.IsNullOrWhiteSpace(role)) query = query.Where(u => links.Any(r => r.UserId == u.Id && r.RoleName == role));
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(u => (u.UserName ?? "").ToLower().Contains(term) || (u.UserFullName ?? "").ToLower().Contains(term)
+                || (u.UserEmail ?? "").ToLower().Contains(term) || (u.UserPhone ?? "").ToLower().Contains(term));
+        }
+        var total = await query.CountAsync(ct);
+        var users = await query.OrderBy(u => u.Id).Skip(skip).Take(pageSize).ToListAsync(ct);
+        var ids = users.Select(u => u.Id).ToList();
+        var pageRoles = await links.Where(r => ids.Contains(r.UserId)).ToListAsync(ct);
+        var items = users.Select(u => new UserListItemResponse {
+            UserId = u.Id, UserName = u.UserName ?? "", FullName = u.UserFullName ?? "", Email = u.UserEmail ?? "",
+            Phone = u.UserPhone ?? "", IsActive = u.IsActive,
+            Roles = pageRoles.Where(r => r.UserId == u.Id).Select(r => r.RoleName).OrderBy(r => r).ToList()
+        }).ToList();
+        return new { page, pageSize, total, items, activeAdminIds = adminIds,
+            summary = new { total = summaryTotal, active = summaryActive, inactive = summaryTotal - summaryActive, activeAdmins = adminIds.Count } };
+    }
+
     public Task<List<UserListItemResponse>> GetAllWithRolesAsync(CancellationToken ct = default) =>
         GetAllWithRolesAsync(null, null, null, null, ct);
 

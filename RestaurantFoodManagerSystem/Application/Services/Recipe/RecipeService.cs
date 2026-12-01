@@ -8,6 +8,33 @@ public sealed class RecipeService
 
     public RecipeService(AppDbContext db) => _db = db;
 
+    public async Task<object> GetCatalogPageAsync(int page, int pageSize, string? search, int? foodId, string state, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        if (state is not ("all" or "configured" or "missing")) throw new ArgumentException("Bộ lọc công thức không hợp lệ.");
+        var query = from size in _db.FoodSizes.AsNoTracking() join food in _db.Foods.AsNoTracking() on size.FoodId equals food.FoodId
+                    where size.IsActive || _db.Recipes.Any(r => r.SizeId == size.SizeId)
+                    select new { size, food };
+        if (foodId.HasValue) query = query.Where(x => x.food.FoodId == foodId);
+        if (state != "all") query = query.Where(x => x.size.IsActive && x.food.IsActive && _db.Recipes.Any(r => r.SizeId == x.size.SizeId && r.IsActive) == (state == "configured"));
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(x => x.food.FoodName.ToLower().Contains(term) || x.size.SizeName.ToLower().Contains(term)
+                || _db.Recipes.Any(r => r.SizeId == x.size.SizeId && (r.Name.ToLower().Contains(term) || r.Version.ToLower().Contains(term))));
+        }
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(x => x.food.FoodName).ThenBy(x => x.size.SizeId).Skip(skip).Take(pageSize).ToListAsync(ct);
+        var ids = rows.Select(x => x.size.SizeId).ToList();
+        var recipes = await _db.Recipes.AsNoTracking().Where(r => ids.Contains(r.SizeId)).Select(r => new RecipeSummaryResponse {
+            RecipeId = r.RecipeId, SizeId = r.SizeId, Name = r.Name, Version = r.Version, IsActive = r.IsActive,
+            IngredientCount = _db.RecipeIngredients.Count(i => i.RecipeId == r.RecipeId)
+        }).ToListAsync(ct);
+        var foods = await _db.Foods.AsNoTracking().OrderBy(f => f.FoodName).Select(f => new { f.FoodId, f.FoodName, f.IsActive }).ToListAsync(ct);
+        var summary = new { active = await _db.Ingredients.CountAsync(i => i.IsActive, ct), inactive = await _db.Ingredients.CountAsync(i => !i.IsActive, ct), recipes = await _db.Recipes.CountAsync(r => r.IsActive, ct) };
+        return new { page, pageSize, total, recipes, foods, summary, items = rows.Select(x => new { x.size.SizeId, x.size.SizeName, x.size.SizePrice, x.size.IsDefault, x.size.IsActive, x.food.FoodId, x.food.FoodName, foodIsActive = x.food.IsActive }) };
+    }
+
     /// <summary>
     /// Danh sách công thức (Nhóm C/GĐ7). Mặc định chỉ trả công thức đang hoạt động;
     /// truyền <paramref name="includeInactive"/> = true để quản trị viên xem cả công thức

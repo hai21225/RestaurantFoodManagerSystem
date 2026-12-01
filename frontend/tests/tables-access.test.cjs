@@ -38,7 +38,40 @@ async function page(initialRoles, initiallyAllowed = true) {
         { tableId: 5, tableNumber: 'THỬ 05', areaId: 1, areaName: 'Sảnh thử', capacity: 4, isActive: false, status: 'Available' }
     ];
     const auth = { isPageAllowed: () => allowed, hasRole: (...expected) => roles.some(role => expected.includes(role)), ready: Promise.resolve() };
-    const api = { get: async route => route === '/restaurant-tables' ? rows : [{ areaId: 1, areaName: 'Sảnh thử', isActive: true }] };
+    const api = {
+        get: async route => {
+            if (route.startsWith('/restaurant-tables/paged?')) {
+                const q = new URL(route, 'http://fixture').searchParams;
+                const area = q.get('area') || 'all';
+                const status = q.get('status') || 'active';
+                const page = Math.max(1, Number(q.get('page')) || 1);
+                const pageSize = Math.max(1, Number(q.get('pageSize')) || 10);
+                const filtered = rows.filter(t => {
+                    const matchArea = area === 'all' || String(t.areaId ?? 'unassigned') === area;
+                    const matchStatus = status === 'all' ? true
+                        : status === 'active' ? t.isActive
+                        : status === 'deleted' ? !t.isActive
+                        : status === 'empty' ? t.isActive && t.status === 'Available'
+                        : status === 'serving' ? t.isActive && t.status === 'Occupied'
+                        : status === 'reserved' ? t.isActive && t.status === 'Reserved'
+                        : status === 'inactive' ? t.isActive && t.status === 'Maintenance'
+                        : true;
+                    return matchArea && matchStatus;
+                });
+                const activeRows = rows.filter(t => t.isActive);
+                const summary = {
+                    empty: activeRows.filter(t => t.status === 'Available').length,
+                    serving: activeRows.filter(t => t.status === 'Occupied').length,
+                    reserved: activeRows.filter(t => t.status === 'Reserved').length,
+                    inactive: activeRows.filter(t => t.status === 'Maintenance').length
+                };
+                const start = (page - 1) * pageSize;
+                return { items: filtered.slice(start, start + pageSize), total: filtered.length, page, pageSize, summary };
+            }
+            if (route === '/restaurant-tables') return rows;
+            return [{ areaId: 1, areaName: 'Sảnh thử', isActive: true }];
+        }
+    };
     for (const method of ['post', 'patch', 'delete']) api[method] = async (...args) => { writes.push({ method, args }); };
     const window = {
         restaurantAuth: auth, restaurantApi: api,
@@ -47,7 +80,7 @@ async function page(initialRoles, initiallyAllowed = true) {
         localStorage: { setItem() {} }, location: { href: 'tables.html' }
     };
     const document = { querySelector: node, getElementById: id => node('#' + id), querySelectorAll: () => [] };
-    const context = vm.createContext({ window, document, FormData: class { get(key) { return { tableNumber:'NEW', capacity:'4', areaId:'1' }[key]; } } });
+    const context = vm.createContext({ window, document, URL, URLSearchParams, FormData: class { get(key) { return { tableNumber:'NEW', capacity:'4', areaId:'1' }[key]; } } });
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/pages/tables.js'), 'utf8'), context);
     await new Promise(resolve => setImmediate(resolve));
     return { node, writes, window, changeRoles(nextRoles, pageAllowed = true) {
@@ -123,4 +156,43 @@ test('Admin chưa xác minh màn cũng bị chặn; nhiều vai trò giữ quy�
     p.changeRoles(['Cashier','Waiter','Admin']);
     assert.equal(p.node('#addTableButton').hidden, false);
     await p.node('#tableForm').emit('submit'); assert.equal(p.writes.length, 1);
+});
+
+test('Chọn bàn tải từng trang 10 bàn và giữ thống kê toàn cục khi lọc/chuyển trang', async () => {
+    const rows = Array.from({ length: 15 }, (_, i) => ({
+        tableId: i + 1, tableNumber: `B-${String(i + 1).padStart(2, '0')}`, areaId: 1, areaName: 'Sảnh 1',
+        capacity: 4, isActive: true, status: i < 12 ? 'Available' : 'Occupied'
+    }));
+    const calls = [];
+    const nodes = new Map();
+    const node = selector => { if (!nodes.has(selector)) nodes.set(selector, new Element()); return nodes.get(selector); };
+    const auth = { isPageAllowed: () => true, hasRole: (...expected) => expected.includes('Waiter'), ready: Promise.resolve() };
+    const api = {
+        get: async route => {
+            calls.push(route);
+            if (route.startsWith('/restaurant-tables/paged?')) {
+                const q = new URL(route, 'http://fixture').searchParams;
+                const page = Number(q.get('page')) || 1;
+                const start = (page - 1) * 10;
+                return { items: rows.slice(start, start + 10), total: rows.length, page, pageSize: 10, summary: { empty: 12, serving: 3, reserved: 0, inactive: 0 } };
+            }
+            return [{ areaId: 1, areaName: 'Sảnh 1', isActive: true }];
+        }
+    };
+    const window = {
+        restaurantAuth: auth, restaurantApi: api,
+        tablesData: { areas: [], tables: [], statuses: ['active', 'empty', 'serving'].map(value => ({ value, label: value })) },
+        addEventListener() {}, localStorage: { setItem() {} }, location: { href: 'tables.html' }
+    };
+    const document = { querySelector: node, getElementById: id => node('#' + id), querySelectorAll: () => [] };
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/pages/tables.js'), 'utf8'), vm.createContext({ window, document, URL, URLSearchParams, FormData: class {} }));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(calls.some(c => c.startsWith('/restaurant-tables/paged?page=1&pageSize=10')));
+    assert.equal(node('#tablesPage').textContent, 'Trang 1 / 2 · 15 bàn · 10 mục/trang');
+    assert.match(node('#tablesSummary').innerHTML, /<strong>12<\/strong>/);
+    await node('#tablesNext').emit('click');
+    assert.ok(calls.some(c => c.startsWith('/restaurant-tables/paged?page=2&pageSize=10')));
+    assert.equal(node('#tablesPage').textContent, 'Trang 2 / 2 · 15 bàn · 10 mục/trang');
+    assert.match(node('#restaurantMap').innerHTML, /B-15/);
+    assert.doesNotMatch(node('#restaurantMap').innerHTML, /B-01/);
 });

@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
     <link rel="stylesheet" href="../css/pages/payment.css?v=20261101-mobile-ledger">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261112-stitch-layout3">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
     <link rel="stylesheet" href="../css/pages/payment-sahara.css?v=20261112-stitch-layout3">
 </head>
 <body class="payment-page service-workspace service-workspace--payment">
@@ -97,7 +97,7 @@
                                     <label class="search-box"><span>Tìm bàn hoặc mã đơn</span><input type="search" id="billSearchInput" placeholder="Tên bàn, ORD-…"></label>
                                     <label class="search-box"><span>Trạng thái bếp</span><select id="queueStatus"><option value="all">Tất cả đơn đang mở</option><option value="ready">Đã xong bếp</option><option value="kitchen">Đang chờ bếp</option></select></label>
                                 </div>
-                                <div class="bill-list" id="billList"></div>
+                                <nav class="list-pagination" aria-label="Phân trang hàng chờ"><button id="queuePrev" type="button" class="secondary-action">Trang trước</button><span id="queuePage" role="status"></span><button id="queueNext" type="button" class="secondary-action">Trang sau</button></nav><div class="bill-list" id="billList"></div>
                                 <div class="payment-summary" id="paymentSummary" aria-label="Thống kê thanh toán"></div>
                             </div>
                         </details>
@@ -131,7 +131,7 @@
                             </section>
                             <details id="orderPaymentHistory" class="invoice-history">
                                 <summary>Lịch sử thanh toán của đơn</summary>
-                                <div id="orderPayments" class="order-payments"></div>
+                                <div id="orderPayments" class="order-payments data-list-container" tabindex="0" role="region" aria-label="Lịch sử thanh toán của đơn"></div>
                             </details>
                         </section>
                     </div>
@@ -145,7 +145,7 @@
                             <label><span>Đến ngày</span><input name="to" type="date"></label>
                             <button type="submit" class="secondary-action">Lọc phiếu thu</button>
                         </form>
-                        <div class="payment-table-wrap"><table class="payment-table" role="table" aria-labelledby="ledger-title"><thead role="rowgroup"><tr role="row"><th scope="col">Phiếu</th><th scope="col">Đơn</th><th scope="col">Phương thức</th><th scope="col">Trạng thái</th><th scope="col">Số tiền</th><th scope="col">Mã giao dịch</th><th scope="col">Thời điểm thu</th></tr></thead><tbody id="paymentRows" role="rowgroup"></tbody></table></div>
+                        <div class="payment-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn"><table class="payment-table" role="table" aria-labelledby="ledger-title"><thead role="rowgroup"><tr role="row"><th scope="col">Phiếu</th><th scope="col">Đơn</th><th scope="col">Phương thức</th><th scope="col">Trạng thái</th><th scope="col">Số tiền</th><th scope="col">Mã giao dịch</th><th scope="col">Thời điểm thu</th></tr></thead><tbody id="paymentRows" role="rowgroup"></tbody></table></div>
                         <div class="payment-pagination"><button id="ledgerPrev" type="button" class="secondary-action">Trang trước</button><span id="ledgerPage"></span><button id="ledgerNext" type="button" class="secondary-action">Trang sau</button></div>
                     </section>
                 </section>
@@ -175,15 +175,16 @@
     </dialog>
     <dialog id="shiftHistoryDialog" class="payment-dialog" aria-labelledby="shiftHistoryTitle">
         <div class="panel-header"><h2 id="shiftHistoryTitle">Lịch sử ca thu ngân</h2><button class="secondary-action" type="button" id="closeShiftHistoryButton">Đóng</button></div>
-        <div id="shiftHistoryBody" class="payment-table-wrap"></div>
+        <nav class="list-pagination" aria-label="Phân trang lịch sử ca"><button type="button" id="shiftPrev" class="secondary-action">Trang trước</button><span id="shiftPage" role="status"></span><button type="button" id="shiftNext" class="secondary-action">Trang sau</button></nav>
+        <div id="shiftHistoryBody" class="payment-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn"></div>
     </dialog>
     <article id="printReceipt" aria-label="Nội dung phiếu in"></article>
 
-    <script src="../js/common/auth.js?v=20261117-v2fix1"></script>
-    <script src="../js/common/api.js?v=20261117-v2fix1"></script>
-    <script src="../js/common/realtime.js"></script>
-    <script src="../js/common/navigation.js?v=20261112-service-nav10"></script>
-    <script src="../js/common/payment-session.js?v=20261101-f67"></script>
-    <script src="../js/pages/payment.js?v=20261112-stitch-layout3"></script>
+    <script src="../js/common/auth.js?v=20261201-ten3"></script>
+    <script src="../js/common/api.js?v=20261201-ten3"></script>
+    <script src="../js/common/realtime.js?v=20261201-ten3"></script>
+    <script src="../js/common/navigation.js?v=20261201-ten3"></script>
+    <script src="../js/common/payment-session.js?v=20261201-ten3"></script>
+    <script src="../js/pages/payment.js?v=20261201-ten3"></script>
 </body>
 </html>

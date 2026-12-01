@@ -15,6 +15,32 @@ public class FoodService
     // GET ALL
     // =========================
 
+    public async Task<PagedResponse<FoodResponseDto>> GetPageAsync(int page, int pageSize, string? search,
+        int? categoryId, string status, CancellationToken ct = default)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        var query = _db.Foods.AsNoTracking();
+        query = status switch
+        {
+            "active" => query.Where(f => f.IsActive),
+            "available" => query.Where(f => f.IsActive && f.IsAvailable),
+            "out" => query.Where(f => f.IsActive && !f.IsAvailable),
+            "stopped" => query.Where(f => !f.IsActive),
+            "all" => query,
+            _ => throw new ArgumentException("Trạng thái món không hợp lệ.")
+        };
+        if (categoryId.HasValue) query = query.Where(f => f.CategoryId == categoryId);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            var code = int.TryParse(term.Replace("FD-", "", StringComparison.OrdinalIgnoreCase), out var id) ? id : 0;
+            query = query.Where(f => f.FoodName.Contains(term) || f.FoodId == code);
+        }
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(f => f.FoodName).ThenBy(f => f.FoodId).Skip(skip).Take(pageSize).ToListAsync(ct);
+        return new() { Page = page, PageSize = pageSize, Total = total, Items = rows.Select(MapToDto).ToList() };
+    }
+
     public async Task<List<FoodResponseDto>> GetAllFoodsAsync(
         bool includeInactive = false,
         CancellationToken ct = default)

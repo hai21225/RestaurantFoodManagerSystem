@@ -7,15 +7,15 @@
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261112-stitch-layout3">
-    <link rel="stylesheet" href="../css/pages/v2-customer.css?v=20261117-v2fix1">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
+    <link rel="stylesheet" href="../css/pages/v2-customer.css?v=20261201-ui1">
     <link rel="stylesheet" href="../css/pages/ai-assistant.css?v=20261130-menu16">
-    <script src="../js/common/auth.js?v=20261117-v2fix1" defer></script>
-    <script src="../js/common/api.js?v=20261130-chat3" defer></script>
-    <script src="../js/common/navigation.js?v=20261112-service-nav10" defer></script>
-    <script src="../js/common/realtime.js?v=20261117-v2fix1" defer></script>
-    <script src="../js/pages/qr-order.js?v=20261130-menu16" defer></script>
-    <script src="../js/common/ai-conversations.js?v=20261130-chat3" defer></script><script src="../js/common/ai-menu-drawer.js?v=20261130-natural-restrictions" defer></script>
+    <script src="../js/common/auth.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/api.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/navigation.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/realtime.js?v=20261201-ten3" defer></script>
+    <script src="../js/pages/qr-order.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/ai-conversations.js?v=20261201-ten3" defer></script><script src="../js/common/ai-menu-drawer.js?v=20261201-ten3" defer></script>
 </head>
 <body class="service-workspace service-workspace--qr-order">
     <div class="app-shell">
@@ -106,7 +106,7 @@
                                 </div>
                             </div>
                             <div id="qrCategoryTabs" class="v2-pill-list" role="tablist"></div>
-                            <div id="qrFoodGrid" class="v2-menu-grid"></div>
+                            <nav class="list-pagination" aria-label="Phân trang thực đơn"><button id="menuPrev" class="secondary-action" type="button">Trang trước</button><span id="menuPage" role="status"></span><button id="menuNext" class="secondary-action" type="button">Trang sau</button></nav><div id="qrFoodGrid" class="v2-menu-grid data-list-container" tabindex="0" role="region" aria-label="Danh sách món QR"></div>
                         </section>
 
                         <aside class="v2-card-list">
@@ -115,7 +115,7 @@
                                     <h2 id="qrCartHeading">Giỏ món mới</h2>
                                     <span id="qrCartCount">0 món</span>
                                 </div>
-                                <div id="qrCartList"></div>
+                                <div id="qrCartList" class="data-list-container" tabindex="0" role="region" aria-label="Các món trong giỏ QR"></div>
                                 <div class="v2-field">
                                     <label for="qrOrderNote">Ghi chú đơn</label>
                                     <input id="qrOrderNote" type="text" maxlength="500" placeholder="Ghi chú cho bếp (tùy chọn)">
@@ -135,7 +135,7 @@
                                     <h2 id="myOrdersHeading">Đơn hàng của tôi</h2>
                                     <span id="myOrdersCount">0 đơn</span>
                                 </div>
-                                <div id="myOrdersList" class="v2-card-list"></div>
+                                <div id="myOrdersList" class="v2-card-list data-list-container" tabindex="0" role="region" aria-label="Lịch sử đơn của tôi"></div><nav class="list-pagination" aria-label="Phân trang đơn của tôi"><button id="myOrdersPrev" type="button" class="secondary-action">Trang trước</button><span id="myOrdersPage" role="status"></span><button id="myOrdersNext" type="button" class="secondary-action">Trang sau</button></nav>
                             </section>
                         </aside>
                     </div>

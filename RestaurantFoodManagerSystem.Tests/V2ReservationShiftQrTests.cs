@@ -279,7 +279,7 @@ public sealed class V2ReservationShiftQrTests : TestBase
     {
         var table = Db.RestaurantTables.First();
         var size = Db.FoodSizes.First();
-        CurrentUser.UserId = Db.Users.First().UserId;
+        CurrentUser.UserId = Db.Users.First().Id;
         CurrentUser.RoleList.Clear();
         CurrentUser.RoleList.Add(AuthPolicies.Roles.Customer);
 
@@ -301,7 +301,7 @@ public sealed class V2ReservationShiftQrTests : TestBase
         var order = await Orders.CreateAsync(new CreateOrderRequest
         {
             TableId = table.TableId,
-            Items = [new OrderItemRequest { FoodSizeId = size.FoodSizeId, Quantity = 1 }]
+            Items = [new CreateOrderItemRequest { SizeId = size.SizeId, Quanlity = 1 }]
         }, CancellationToken.None);
 
         Assert.Equal(created.ReservationId, order.ReservationId);

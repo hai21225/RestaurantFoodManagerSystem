@@ -18,7 +18,7 @@ function setup({ role = 'Cashier', saved = storage() } = {}) {
         if (url === '/restaurant-tables') return [{ tableId: 3, tableNumber: 'TEST', status: server.order.status === 'Paid' ? 'Available' : 'Occupied' }];
         if (url.startsWith('/orders?')) { const q = new URL('http://test' + url).searchParams; return { page: Number(q.get('page')), pageSize: 100, total: q.get('status') === server.order.status ? 1 : 0, items: q.get('status') === server.order.status ? [copy(server.order)] : [] }; }
         if (url.startsWith('/payments/order/')) return copy(server.payments);
-        if (url.startsWith('/payments?')) return { items: copy(server.payments), total: server.payments.length, page: 1, pageSize: 20 };
+        if (url.startsWith('/payments?')) return { items: copy(server.payments), total: server.payments.length, page: 1, pageSize: 10 };
         return copy(server.order);
     }, post: async (url, body, options) => {
         calls.push({ method: 'post', url, body: body === undefined ? undefined : copy(body), options: copy(options) });
@@ -181,4 +181,36 @@ test('lọc phiếu thu gửi method/status/order và phân trang; không cộng
 test('thông tin yêu cầu của người khác không được khôi phục sang phiên mới', () => {
     const saved = storage(); saved.setItem('restaurant.paymentPending', JSON.stringify({ userId: 999, orderId: 42, kind: 'direct' }));
     assert.equal(setup({ saved }).session.pending, null);
+});
+
+
+test('paged queue đọc một trang thay vì vét năm trạng thái', async () => {
+    const {session, server, calls} = setup(); session.pagedQueue = true; session.queuePage = 2;
+    session.queueFilters = {status:'ready-group',search:'ORD-42'};
+    server.get = async url => {
+        assert.ok(url.startsWith('/orders/queue?'));
+        const q = new URL(url, 'http://test').searchParams;
+        assert.equal(q.get('page'),'2'); assert.equal(q.get('status'),'ready-group');
+        return {items:[server.order],total:21,readyTotal:21,kitchenTotal:4};
+    };
+    await session.loadQueue();
+    assert.equal(calls.length,1); assert.equal(session.orders.length,1);
+    assert.equal(session.queueTotal,21); assert.equal(session.queueSummary.kitchen,4);
+    assert.equal(calls.some(c => c.url === '/restaurant-tables'), false);
+});
+
+test('pagedQueue hoàn tiền kiểm tra đơn mở bằng status=open thay vì vét 5 trạng thái', async () => {
+    const {session, server, calls} = setup(); session.pagedQueue = true;
+    server.order.status = 'Paid';
+    server.payments.push({ paymentId: 10, orderId: 42, status: 'Paid', amount: 87913, paymentMethod: 'Cash' });
+    server.get = async url => {
+        if (url === '/orders/42') return copy(server.order);
+        if (url === '/payments/order/42') return copy(server.payments);
+        if (url === '/restaurant-tables/paged?tableId=3&page=1&pageSize=1') return { items: [{ tableId: 3, tableNumber: '3', status: 'Available' }], total: 1 };
+        if (url === '/orders?tableId=3&status=open&page=1&pageSize=2') return { items: [{ orderId: 99, tableId: 3, status: 'Preparing' }], total: 1 };
+        throw new Error('Unexpected GET ' + url);
+    };
+    await session.select(42);
+    await assert.rejects(session.command('refund', { paymentId: 10, reason: 'Hoàn đơn cũ' }), /đơn khác đang mở/);
+    assert.equal(calls.some(c => c.url.includes('status=Ready')), false);
 });

@@ -34,6 +34,11 @@ public sealed class ReportsController : ControllerBase
     public async Task<IActionResult> Profitability([FromQuery] RevenueReportQuery query, [FromServices] ReportService s, CancellationToken ct) =>
         Ok(await s.GetProfitabilityAsync(query, ct));
 
+    [HttpGet("profitability/paged")]
+    public async Task<IActionResult> ProfitabilityPage([FromQuery] RevenueReportQuery query, [FromServices] ReportService s,
+        CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 10) =>
+        Ok(await s.GetProfitabilityPageAsync(query, page, pageSize, ct));
+
     [HttpGet("profitability/export.csv")]
     public async Task<IActionResult> ExportProfitabilityCsv([FromQuery] RevenueReportQuery query, [FromServices] ReportService s, CancellationToken ct) =>
         CsvFileResult(await s.ExportProfitabilityCsvAsync(query, ct), "profitability", query.Period);

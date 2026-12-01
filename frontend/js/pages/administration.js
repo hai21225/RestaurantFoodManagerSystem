@@ -1,7 +1,7 @@
 (function () {
     const { AdminSession, definitions, snapshot } = window.restaurantAdmin;
     const auth = window.restaurantAuth, api = window.restaurantApi;
-    const session = new AdminSession({ api, auth, storage: window.sessionStorage });
+    const session = new AdminSession({ api, auth, storage: window.sessionStorage, paged: true });
     const $ = (id) => document.getElementById(id);
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const money = (value) => `${Number(value).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} đ`;
@@ -18,7 +18,7 @@
         else if (["select", "area", "topping"].includes(f.type)) {
             let opts;
             if (f.type === "area") opts = option("", "Chưa phân khu", value === "" || value == null) + (session.lookups.areas || []).filter((x) => x.isActive || x.areaId === value).map((x) => option(x.areaId, `${x.areaName}${x.isActive ? "" : " (ngừng dùng)"}`, x.areaId === value)).join("");
-            else if (f.type === "topping") opts = option("", "Chọn topping") + session.lookups.toppings.filter((x) => x.isActive && !session.items.some((i) => i.toppingId === x.toppingId)).map((x) => option(x.toppingId, `${x.toppingName} · ${money(x.toppingPrice)}`)).join("");
+            else if (f.type === "topping") opts = option("", "Chọn topping") + session.lookups.toppings.filter((x) => x.isActive && !(session.lookups.assignedToppingIds || session.items.map(i => i.toppingId)).includes(x.toppingId)).map((x) => option(x.toppingId, `${x.toppingName} · ${money(x.toppingPrice)}`)).join("");
             else {
                 opts = f.options.map((x) => { const [v, name] = Array.isArray(x) ? x : [x, x]; return option(v, name, v === value); }).join("");
                 if (value && !f.options.some((x) => (Array.isArray(x) ? x[0] : x) === value)) opts = option(value, `${value} (chọn lại giá trị được hỗ trợ)`, true, true) + opts;
@@ -59,7 +59,7 @@
         const d = session.definition, module = session.module;
         $("adminTitle").textContent = d.title;
         $("adminTabs").innerHTML = Object.entries(definitions).filter(([, x]) => auth.hasRole(...x.roles)).map(([key, x]) => `<button type="button" class="admin-tab${key === module ? " is-active" : ""}" data-module="${key}" aria-pressed="${key === module}"${session.busy || session.loading || session.pending ? " disabled" : ""}>${x.title}</button>`).join("");
-        $("foodSelector").hidden = !d.food;
+        $("foodSelector").hidden = !d.food; $("foodLookupSearchField").hidden = !d.food;
         if (d.food) $("managedFood").innerHTML = (session.lookups.foods || []).map((f) => option(f.foodId, `${f.foodName}${f.isActive ? "" : " (ngừng dùng)"}`, f.foodId === Number(session.foodId))).join("");
         $("managedFood").disabled = locked();
         $("adminAdd").hidden = !!d.editOnly; $("adminAdd").disabled = locked() || (d.food && !session.foodId);
@@ -68,8 +68,8 @@
         $("adminRefresh").disabled = session.busy || session.loading;
         $("adminStatus").disabled = !!d.singleton || module === "links";
         const term = $("adminSearch").value.trim().toLocaleLowerCase("vi"), status = $("adminStatus").value;
-        const items = session.items.filter((x) => String(x[d.name]).toLocaleLowerCase("vi").includes(term) && (d.singleton || module === "links" || status === "all" || (x.isActive !== false) === (status === "active")));
-        $("adminCount").textContent = session.loaded ? `${items.length} mục` : session.loading ? "Đang tải…" : "Chưa đọc được dữ liệu";
+        const items = session.isPaged() ? session.items : session.items.filter((x) => String(x[d.name]).toLocaleLowerCase("vi").includes(term) && (d.singleton || module === "links" || status === "all" || (x.isActive !== false) === (status === "active")));
+        $("adminCount").textContent = session.loaded ? `${session.isPaged() ? session.total : items.length} mục` : session.loading ? "Đang tải…" : "Chưa đọc được dữ liệu";
         $("adminRows").innerHTML = !session.loaded && !session.items.length ? '<p class="empty-state">Chờ tải dữ liệu từ máy chủ. Nếu có thông báo lỗi, hãy xử lý hoặc làm mới.</p>' : items.length ? items.map((x) => {
             const n = x[d.id], inactive = x.isActive === false;
             let actions = module !== "links" ? `<button class="secondary-action" type="button" data-edit="${n}">Sửa</button>` : "";
@@ -81,6 +81,10 @@
             if (module === "tables") actions += `<button class="secondary-action" type="button" data-regen-qr="${n}">Tạo lại QR</button>`;
             return `<article class="admin-record admin-data-row" data-admin-module="${module}"><div class="admin-record-heading"><span class="admin-row-mark" aria-hidden="true">${esc(String(x[d.name] || d.title).trim().slice(0, 1).toLocaleUpperCase("vi"))}</span><div><h3>${esc(x[d.name] || d.title)}</h3>${d.singleton ? "" : `<span class="admin-row-status${inactive ? " is-inactive" : ""}">#${n} · ${inactive ? "Ngừng dùng" : "Đang dùng"}</span>`}</div></div><div class="admin-record-detail">${details(x)}</div><div class="admin-actions">${actions}</div></article>`;
         }).join("") : '<p class="empty-state">Không có mục phù hợp. Thử đổi bộ lọc hoặc thêm mới.</p>';
+        $("adminPager").hidden = !session.isPaged();
+        $("adminPage").textContent = `Trang ${session.page} / ${Math.max(1, Math.ceil(session.total / 10))} · ${session.total} mục · 10 mục/trang`;
+        $("adminPrev").disabled = locked() || session.page <= 1;
+        $("adminNext").disabled = locked() || session.page * 10 >= session.total;
         $("adminRows").querySelectorAll("button").forEach((b) => { b.disabled = locked(); });
         $("adminPending").hidden = !session.pending;
         $("adminPendingText").textContent = session.pending ? `${session.pending.description}. ${session.pending.accepted ? "Máy chủ đã nhận lệnh; cần tải lại dữ liệu." : "Chưa xác định được kết quả. Không gửi lại thao tác."}` : "";
@@ -98,8 +102,14 @@
         catch (e) { message(`${e.message}${session.pending ? " Hãy tải dữ liệu để đối chiếu; không tự gửi lại." : ""}`, true); }
         finally { render(); }
     }
-    function openEditor(item = null) {
+    async function openEditor(item = null) {
         if (locked()) return;
+        if (session.paged && session.module === "links") {
+            session.loading = true; render();
+            try { await session.loadLinkLookups(); }
+            catch (error) { message(error.message, true); return; }
+            finally { session.loading = false; render(); }
+        }
         editing = item; expected = item ? snapshot(item) : null;
         $("adminFormTitle").textContent = `${item ? "Sửa" : "Thêm"} ${session.definition.title.toLocaleLowerCase("vi")}`;
         $("adminFormHint").textContent = session.module === "promotions" && !item ? "Khuyến mãi mới được bật và áp dụng toàn hóa đơn ngay trong khoảng thời gian đã chọn. Nếu cần giới hạn theo món/danh mục, hãy chọn thời điểm bắt đầu trong tương lai, rồi lưu và Chọn phạm vi trước thời điểm đó." : "";
@@ -108,18 +118,41 @@
     }
     $("adminTabs").addEventListener("click", (e) => {
         const b = e.target.closest("[data-module]"); if (!b || session.busy || session.loading || session.pending) return;
-        session.module = b.dataset.module; session.items = []; session.loaded = false;
+        session.module = b.dataset.module; session.page = 1; session.filters = { active: true }; session.items = []; session.loaded = false;
         message();
         $("adminSearch").value = ""; $("adminStatus").value = "active";
         const url = new URL(location.href); url.searchParams.set("tab", session.module); history.replaceState(null, "", url);
         window.dispatchEvent(new CustomEvent("restaurant:admin-module-changed"));
         run(() => session.refresh());
     });
-    $("managedFood").addEventListener("change", () => { session.foodId = Number($("managedFood").value); run(() => session.refresh()); });
-    $("adminSearch").addEventListener("input", render); $("adminStatus").addEventListener("change", render);
+    let foodLookupTimer;
+    $("foodLookupSearch").addEventListener("input", () => {
+        window.clearTimeout(foodLookupTimer);
+        const apply = () => {
+            if (session.busy || session.loading || session.pending) { foodLookupTimer = window.setTimeout(apply, 300); return; }
+            session.foodSearch = $("foodLookupSearch").value.trim(); run(() => session.refresh());
+        };
+        foodLookupTimer = window.setTimeout(apply, 300);
+    });
+    $("managedFood").addEventListener("change", () => { session.page = 1; session.foodId = Number($("managedFood").value); run(() => session.refresh()); });
+    let filterTimer;
+    function applyFilters() {
+        window.clearTimeout(filterTimer);
+        if (!session.isPaged()) { render(); return; }
+        if (session.busy || session.loading || session.pending) { filterTimer = window.setTimeout(applyFilters, 300); return; }
+        session.page = 1;
+        session.filters = { search: $("adminSearch").value.trim(), active: $("adminStatus").value === "all" ? "" : $("adminStatus").value === "active" };
+        run(() => session.refresh());
+    }
+    $("adminSearch").addEventListener("input", () => { window.clearTimeout(filterTimer); filterTimer = window.setTimeout(applyFilters, 300); });
+    $("adminStatus").addEventListener("change", applyFilters);
+    for (const [id, delta] of [["adminPrev", -1], ["adminNext", 1]]) $(id).addEventListener("click", () => {
+        if (locked() || !session.isPaged() || session.page + delta < 1 || (session.page + delta - 1) * 10 >= session.total) return;
+        session.page += delta; run(() => session.refresh());
+    });
     $("adminRefresh").addEventListener("click", () => run(() => session.refresh(), "Đã tải dữ liệu mới nhất."));
     $("adminAdd").addEventListener("click", () => openEditor(session.definition.singleton ? session.items[0] : null));
-    $("adminRows").addEventListener("click", (e) => {
+    $("adminRows").addEventListener("click", async (e) => {
         const b = e.target.closest("button"); if (!b || locked()) return;
         const n = Number(b.dataset.edit ?? b.dataset.id ?? b.dataset.targets ?? b.dataset.copyQr ?? b.dataset.regenQr), item = session.items.find((x) => x[session.definition.id] === n); if (!item) return;
         if (b.dataset.copyQr != null) {
@@ -134,6 +167,12 @@
         }
         if (b.dataset.edit != null) return openEditor(item);
         if (b.dataset.targets) {
+            if (session.paged) {
+                session.loading = true; render();
+                try { await session.loadTargetLookups(); }
+                catch (error) { message(error.message, true); return; }
+                finally { session.loading = false; render(); }
+            }
             targetItem = item; expected = snapshot(item);
             $("targetName").textContent = item.name;
             const checks = (items, name, selected, key, label, active) => items.map((x) => `<label class="admin-checkbox"><input type="checkbox" name="${name}" value="${x[key]}"${selected.includes(x[key]) ? " checked" : ""}${!active(x) && !selected.includes(x[key]) ? ' disabled data-unavailable="true"' : ""}><span>${esc(label(x))}${active(x) ? "" : " (ngừng dùng — bỏ chọn để lưu)"}</span></label>`).join("");

@@ -7,6 +7,22 @@ public sealed class SupplierService
 
     public SupplierService(AppDbContext db) => _db = db;
 
+    public async Task<object> GetPageAsync(int page, int pageSize, string? search, bool? active, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        var query = _db.Suppliers.AsNoTracking();
+        var activeCount = await query.CountAsync(s => s.IsActive, ct);
+        if (active.HasValue) query = query.Where(s => s.IsActive == active.Value);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(s => s.Name.ToLower().Contains(term) || s.Phone.ToLower().Contains(term) || s.Email.ToLower().Contains(term));
+        }
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(s => s.Name).ThenBy(s => s.SupplierId).Skip(skip).Take(pageSize).ToListAsync(ct);
+        return new { page, pageSize, total, items = rows.Select(SupplierResponse.From), activeCount };
+    }
+
     public Task<List<Supplier>> GetAllAsync(CancellationToken ct = default) =>
         GetAllAsync(includeInactive: false, ct);
 

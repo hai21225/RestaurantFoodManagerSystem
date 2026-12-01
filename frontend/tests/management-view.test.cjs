@@ -38,8 +38,9 @@ async function page(name, { mobile = false, role = 'Admin' } = {}) {
         const button = new Element(); button.dataset = { reportPeriod: period }; return button;
     });
     node('reportPeriod').value = 'day'; node('reportDate').value = '2026-10-31';
-    for (const id of ['employeeRoleFilter', 'employeeStatusFilter']) node(id).value = 'all';
+    for (const id of ['employeeRoleFilter', 'employeeStatusFilter', 'customerStatusFilter']) node(id).value = 'all';
     node('employeeDetailRail').appendChild(node('employeeDetailPanel'));
+    node('customerDetailRail').appendChild(node('customerDetailPanel'));
     const user = { userId: 3, userName: 'vanan', fullName: 'Nguyễn Văn An', email: 'an@example.com', phone: '0901234567', isActive: true, roles: ['Waiter'] };
     let hold, finish;
     const api = { async get(route) {
@@ -51,7 +52,9 @@ async function page(name, { mobile = false, role = 'Admin' } = {}) {
         }
         if (route === '/reports/dashboard') return { revenueToday: 87913, paidOrderCountToday: 3, openOrderCount: 8, lowStockCount: 2, businessDate: '2026-10-31', generatedAt: '2026-10-31T03:00:00Z',
             tables: { total: 2, available: 1, occupied: 1, maintenance: 0 }, kitchen: { open: 2, pending: 1, preparing: 1, ready: 0 }, recentOrders: [] };
+        if (route.startsWith('/restaurant-tables/paged')) return { items: [], total: 0, page: 1, pageSize: 10 };
         if (route === '/restaurant-tables') return [];
+        if (route.startsWith('/users/paged')) return { items: [copy(user)], total: 1, summary: { total: 1, active: 1, activeAdmins: 1, inactive: 0 }, activeAdminIds: [9] };
         if (route === '/users') return [copy(user)];
         if (route === '/users/3') return copy(user);
         if (route === '/roles') return [{ roleId: 1, roleName: 'Waiter', roleDescription: 'Phục vụ tại bàn' }];
@@ -66,7 +69,7 @@ async function page(name, { mobile = false, role = 'Admin' } = {}) {
         sessionStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) } };
     const document = { getElementById: node, querySelectorAll: selector => selector === '[data-report-period]' ? buttons : [] };
     const context = vm.createContext({ window, document, location, URL, URLSearchParams, TextEncoder });
-    const common = name === 'employees' ? 'staff-session' : 'reporting-session';
+    const common = ['employees', 'customers'].includes(name) ? 'staff-session' : 'reporting-session';
     for (const file of [`../js/common/${common}.js`, `../js/pages/${name}.js`]) vm.runInContext(fs.readFileSync(path.join(__dirname, file), 'utf8'), context);
     await settle();
     return { node, buttons, requests, downloads, writes,
@@ -81,7 +84,7 @@ test('Dashboard hero và chỉ số phụ dùng nguyên số liệu server, khô
     assert.equal([...html.matchAll(/class="dashboard-key-metric"/g)].length, 3);
     assert.match(html, /Đơn đang mở/); assert.match(html, />8<\/strong>/);
     assert.doesNotMatch(html, /tăng trưởng|ca làm|%/i);
-    assert.deepEqual(p.requests, ['/reports/dashboard', '/restaurant-tables']);
+    assert.deepEqual(p.requests, ['/reports/dashboard', '/restaurant-tables/paged?page=1&pageSize=10']);
     assert.equal(p.writes.length, 0);
 });
 
@@ -116,5 +119,17 @@ test('Danh bạ hiển thị tên/liên hệ/vai trò thật, chọn mobile mở
     assert.match(p.node('employeeDetail').innerHTML, /Nguyễn Văn An/);
     p.node('employeeDetailClose').emit('click');
     assert.equal(p.node('employeeDetailSheet').open, false);
+    assert.match(p.node('staffPage').textContent, /Trang 1 \/ 1 · 1 người · 10 mục\/trang/);
+    assert.equal(p.node('staffPrev').disabled, true);
+    assert.equal(p.node('staffNext').disabled, true);
+    assert.equal(p.writes.length, 0);
+});
+
+test('Khách hàng gọi phân trang theo userType=customer và hiển thị bộ đếm trang đúng', async () => {
+    const p = await page('customers');
+    assert.ok(p.requests.some(route => route === '/users/paged?page=1&pageSize=10&userType=customer'));
+    assert.match(p.node('staffPage').textContent, /Trang 1 \/ 1 · 1 người · 10 mục\/trang/);
+    assert.equal(p.node('staffPrev').disabled, true);
+    assert.equal(p.node('staffNext').disabled, true);
     assert.equal(p.writes.length, 0);
 });

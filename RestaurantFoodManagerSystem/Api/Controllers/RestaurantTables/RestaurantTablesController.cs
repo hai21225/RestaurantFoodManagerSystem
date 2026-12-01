@@ -13,6 +13,24 @@ public class RestaurantTablesController : ControllerBase
         _restaurantTableService = restaurantTableService;
     }
 
+    [Authorize(Policy = AuthPolicies.PosOrCashier)]
+    [HttpGet("paged")]
+    public Task<object> Page(CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] string? search = null, [FromQuery] bool? active = null,
+        [FromQuery] int? tableId = null, [FromQuery] string? area = null, [FromQuery] string? status = null)
+    {
+        if (User?.Identity?.IsAuthenticated == true && !User.IsInRole(AuthPolicies.Roles.Admin))
+        {
+            active = true;
+            if (string.Equals(status?.Trim(), "deleted", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(status?.Trim(), "all", StringComparison.OrdinalIgnoreCase))
+            {
+                status = "active";
+            }
+        }
+        return _restaurantTableService.GetPageAsync(page, pageSize, search, active, tableId, area, status, ct);
+    }
+
     // GET: /api/restaurant-tables
     [Authorize(Policy = AuthPolicies.PosOrCashier)]
     [HttpGet]

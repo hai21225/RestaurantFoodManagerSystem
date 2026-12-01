@@ -77,7 +77,7 @@ public sealed class InventoryTransactionQuery
     public DateTime? From { get; set; }
     public DateTime? To { get; set; }
     public int Page { get; set; } = 1;
-    public int PageSize { get; set; } = 20;
+    public int PageSize { get; set; } = 10;
 }
 /// <summary>
 /// C-18: target của khuyến mãi — khuyến mãi chỉ áp cho các món/danh mục nằm trong danh sách.

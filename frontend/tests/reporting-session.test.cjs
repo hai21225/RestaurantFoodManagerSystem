@@ -131,3 +131,34 @@ test('mất vai trò Admin thì xuất bị chặn và xóa số liệu khỏi m
     const b = setup(); await b.session.loadRevenue(); await b.session.loadDashboard(); b.auth.role = 'Cashier';
     await assert.rejects(b.session.exportCsv(), (e) => e.status === 403); assert.equal(b.session.report, null); assert.equal(b.session.summary, null); assert.equal(downloads(b).length, 0);
 });
+
+
+test('paged profitability preserves global totals and exports the whole applied period', async()=>{
+ const b=setup();b.session.paged=true;
+ b.server.get=()=>({...copy(b.server.report),items:[{sizeId:25}],total:25,page:2,pageSize:10,totalCogs:100,totalGrossProfit:87813,grossMarginPct:99,missingRecipeOrCostCount:0});
+ await b.session.loadProfitability({period:'day',date:'2026-10-31'},2);
+ assert.equal(b.calls[0].url,'/reports/profitability/paged?period=day&date=2026-10-31&page=2&pageSize=10');
+ assert.equal(b.session.profitability.total,25);assert.equal(b.session.profitability.totalRevenue,87913);
+ await b.session.exportProfitabilityCsv();
+ assert.equal(downloads(b)[0].url,'/reports/profitability/export.csv?period=day&date=2026-10-31');
+});
+
+test('paged dashboard pages tables independently without reloading summary', async () => {
+ const b = setup(); b.session.paged = true;
+ b.server.get = (url) => {
+  if (url === '/reports/dashboard') return copy(b.server.summary);
+  if (url.startsWith('/restaurant-tables/paged?')) {
+   const page = Number(new URL('http://test' + url).searchParams.get('page'));
+   return { items: [{ tableId: page * 10, tableNumber: `B-${page}`, capacity: 4, isActive: true, status: 'Available' }], total: 15, page, pageSize: 10 };
+  }
+  throw new Error('Unexpected GET ' + url);
+ };
+ await b.session.loadDashboard();
+ assert.equal(b.session.tableTotal, 15);
+ assert.equal(b.session.tables[0].tableNumber, 'B-1');
+ await b.session.loadDashboardTables(2);
+ assert.equal(b.session.tablePage, 2);
+ assert.equal(b.session.tables[0].tableNumber, 'B-2');
+ assert.equal(b.calls.filter(c => c.url === '/reports/dashboard').length, 1);
+ assert.equal(b.calls.filter(c => c.url.startsWith('/restaurant-tables/paged?')).length, 2);
+});
