@@ -203,13 +203,11 @@ test('navigation.js: Đặt bàn (reservations.html) is visible for Admin, Waite
     }
 });
 
-test('navigation.js: Gọi món QR and Thực đơn are visible for Customer', async () => {
+test('navigation.js: Customer sees Thực đơn without the standalone QR entry', async () => {
     const { navigation } = await openNavPage('Customer');
     const qrItem = findNavItem(navigation, 'qr-order.html');
     const menuItem = findNavItem(navigation, 'public-menu.html');
-    assert.ok(qrItem, 'qr-order.html nav item should exist for Customer');
-    assert.equal(qrItem.hidden, false, 'qr-order.html should be visible for Customer');
-    assert.match(qrItem.textContent, /Gọi món QR/);
+    assert.equal(qrItem, null, 'qr-order.html is no longer offered in navigation');
     assert.ok(menuItem, 'public-menu.html nav item should exist for Customer');
     assert.equal(menuItem.hidden, false, 'public-menu.html should be visible for Customer');
     assert.match(menuItem.textContent, /Thực đơn/);

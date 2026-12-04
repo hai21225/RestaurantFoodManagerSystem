@@ -1,47 +1,51 @@
-(function () {
-    const $ = (selector) => document.querySelector(selector);
-    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const money = (value) => typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("vi-VN")}đ` : "0đ";
-    const api = window.restaurantApi;
-    const auth = window.restaurantAuth;
+(function() {
+        const $ = (selector) => document.querySelector(selector);
+        const esc = (value) => String(value ? ? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        const money = (value) => typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("vi-VN")}đ` : "0đ";
+        const api = window.restaurantApi;
+        const auth = window.restaurantAuth;
 
-    const statusLabels = {
-        Pending: { text: "Chờ xác nhận", cls: "is-pending" },
-        Confirmed: { text: "Đã xác nhận", cls: "is-confirmed" },
-        Seated: { text: "Đã nhận bàn", cls: "is-seated" },
-        Completed: { text: "Hoàn tất", cls: "is-available" },
-        NoShow: { text: "Không đến", cls: "is-noshow" },
-        Cancelled: { text: "Đã hủy", cls: "is-cancelled" }
-    };
+        const statusLabels = {
+            Pending: { text: "Chờ xác nhận", cls: "is-pending" },
+            Confirmed: { text: "Đã xác nhận", cls: "is-confirmed" },
+            Seated: { text: "Đã nhận bàn", cls: "is-seated" },
+            Completed: { text: "Hoàn tất", cls: "is-available" },
+            NoShow: { text: "Không đến", cls: "is-noshow" },
+            Cancelled: { text: "Đã hủy", cls: "is-cancelled" }
+        };
 
-    const depositLabels = {
-        None: "Không cần cọc",
-        Pending: "Chờ đặt cọc",
-        Paid: "Đã đặt cọc",
-        AppliedToOrder: "Đã trừ vào hóa đơn",
-        Refunded: "Đã hoàn cọc",
-        Forfeited: "Mất cọc"
-    };
+        const depositLabels = {
+            None: "Không cần cọc",
+            Pending: "Chờ đặt cọc",
+            Paid: "Đã đặt cọc",
+            AppliedToOrder: "Đã trừ vào hóa đơn",
+            Refunded: "Đã hoàn cọc",
+            Forfeited: "Mất cọc"
+        };
 
-    const state = {
-        page: 1, total: 0, loading: false, readFailed: false,
-        tables: [],
-        areas: [],
-        myReservations: [],
-        staffReservations: [],
-        busy: false,
-        momoIntent: null
-    };
+        const state = {
+            page: 1,
+            total: 0,
+            loading: false,
+            readFailed: false,
+            tables: [],
+            tablesLoaded: false,
+            areas: [],
+            myReservations: [],
+            staffReservations: [],
+            busy: false,
+            momoIntent: null
+        };
 
-    function showNotice(text, type = "") {
-        const el = $("#reservationNotice");
-        if (!text) {
-            el.hidden = true;
-            el.textContent = "";
-            return;
-        }
-        el.textContent = text;
-        el.className = `v2-notice${type ? ` is-${type}` : ""}`;
+        function showNotice(text, type = "") {
+            const el = $("#reservationNotice");
+            if (!text) {
+                el.hidden = true;
+                el.textContent = "";
+                return;
+            }
+            el.textContent = text;
+            el.className = `v2-notice${type ? ` is-${type}` : ""}`;
         el.hidden = false;
     }
 
@@ -79,19 +83,38 @@
         return auth.hasRole("Customer") && !isStaff();
     }
 
+    function validPartySize(size) {
+        return Number.isInteger(size) && size >= 1 && size <= 50;
+    }
+
+    function suggestedTables(size, areaId) {
+        if (!validPartySize(size)) return [];
+        return state.tables.filter(t => t.status !== "Maintenance" && Number(t.capacity) >= size
+            && (areaId === "all" || String(t.areaId ?? "") === areaId))
+            .sort((a, b) => a.capacity - b.capacity);
+    }
+
     function renderTableOptions() {
         const areaId = $("#bookArea").value;
-        const filtered = state.tables.filter((t) =>
-            t.status !== "Maintenance" && (areaId === "all" || String(t.areaId ?? "") === String(areaId))
-        );
+        const size = Number($("#bookPartySize").value);
+        const filtered = suggestedTables(size, areaId);
         const select = $("#bookTable");
-        if (!filtered.length) {
-            select.innerHTML = '<option value="">Không có bàn khả dụng</option>';
-            return;
-        }
-        select.innerHTML = filtered.map((t) =>
-            `<option value="${t.tableId}">Bàn ${esc(t.tableNumber)} (${esc(t.areaName || "Khu chung")} · ${t.capacity} chỗ)</option>`
+        const previous = select.value;
+        const keepSelection = filtered.some(t => String(t.tableId) === previous);
+        select.innerHTML = '<option value="">Chọn một bàn</option>' + filtered.map(t =>
+            `<option value="${esc(t.tableId)}">Bàn ${esc(t.tableNumber)} (${esc(t.areaName || "Khu chung")} · ${esc(t.capacity)} chỗ)</option>`
         ).join("");
+        select.value = keepSelection ? previous : "";
+        select.disabled = !filtered.length;
+        $("#bookPartySize").setAttribute("aria-invalid", String(!validPartySize(size)));
+        const feedback = $("#bookTableFeedback");
+        if (!validPartySize(size)) feedback.textContent = "Số khách phải là số nguyên từ 1 đến 50.";
+        else if (!state.tablesLoaded) feedback.textContent = state.readFailed ? "Chưa tải được danh sách bàn. Bấm Làm mới để thử lại." : "Đang tải danh sách bàn…";
+        else if (!filtered.length) feedback.textContent = areaId === "all"
+            ? "Không có bàn đủ chỗ cho nhóm này. Bạn có thể liên hệ nhà hàng để được hỗ trợ."
+            : "Không có bàn đủ chỗ trong khu vực này. Bạn thử chọn khu vực khác nhé.";
+        else if (previous && !keepSelection) feedback.textContent = "Bàn đã chọn không còn phù hợp. Bạn chọn lại nhé.";
+        else feedback.textContent = "";
     }
 
     function renderMyReservations() {
@@ -106,6 +129,7 @@
             const depText = depositLabels[r.depositStatus] || r.depositStatus;
             const canPayMomo = r.depositAmount > 0 && r.depositStatus === "Pending" && ["Pending", "Confirmed"].includes(r.status);
             const canCancel = ["Pending", "Confirmed"].includes(r.status);
+            const showQr = ["Confirmed", "Seated"].includes(r.status);
             return `<article class="v2-res-card">
                 <div class="v2-res-head">
                     <div>
@@ -123,6 +147,7 @@
                     ${r.cancelReason ? `<span>Lý do hủy: ${esc(r.cancelReason)}</span>` : ""}
                 </div>
                 <div class="v2-actions-row">
+                    ${showQr ? `<button class="secondary-action" type="button" data-action="table-qr" data-id="${esc(r.reservationId)}" ${state.loading || state.readFailed ? "disabled" : ""}>Xem mã QR</button>` : ""}
                     ${canPayMomo ? `<button class="primary-action" type="button" data-action="momo" data-id="${r.reservationId}" ${state.busy || state.loading || state.readFailed ? "disabled" : ""}>Đặt cọc MoMo</button>` : ""}
                     ${canCancel ? `<button class="secondary-action" type="button" data-action="cancel" data-id="${r.reservationId}" ${state.busy || state.loading || state.readFailed ? "disabled" : ""}>Hủy lịch</button>` : ""}
                 </div>
@@ -192,11 +217,15 @@
         ]);
         state.areas = Array.isArray(areas) ? areas : [];
         state.tables = Array.isArray(tables) ? tables : [];
+        state.tablesLoaded = Array.isArray(tables);
         if (!Array.isArray(myRes.items) || !Number.isInteger(myRes.total)) throw new Error("Không đọc được trang lịch đặt.");
         state.myReservations = myRes.items; state.total = myRes.total;
 
-        $("#bookArea").innerHTML = ['<option value="all">Tất cả khu vực</option>']
+        const areaSelect = $("#bookArea");
+        const previousArea = areaSelect.value;
+        areaSelect.innerHTML = ['<option value="all">Tất cả khu vực</option>']
             .concat(state.areas.map((a) => `<option value="${esc(a.tableAreaId ?? a.areaId)}">${esc(a.name || a.areaName)}</option>`)).join("");
+        if ([...areaSelect.options].some(option => option.value === previousArea)) areaSelect.value = previousArea;
         renderTableOptions();
         renderMyReservations();
     }
@@ -232,6 +261,7 @@
             }
         } catch (error) {
             state.readFailed = true;
+            if (isCustomerView()) renderTableOptions();
             showNotice(error.message || "Không thể tải danh sách đặt bàn.", "error");
         } finally {
             state.loading = false;
@@ -288,6 +318,9 @@
     }
 
     $("#bookArea").addEventListener("change", renderTableOptions);
+    $("#bookPartySize").addEventListener("input", renderTableOptions);
+    $("#bookTable").addEventListener("change", () => { $("#bookTableFeedback").textContent = ""; });
+    $("#closeReservationQr").addEventListener("click", () => $("#reservationQrDialog").close());
     $("#refreshMyBtn").addEventListener("click", () => refresh());
     $("#refreshStaffBtn").addEventListener("click", () => refresh());
     $("#filterDate").addEventListener("change", scheduleFilterChange);
@@ -305,6 +338,15 @@
         const depositAmount = Number($("#bookDeposit").value || 0);
         const note = $("#bookNote").value.trim();
 
+        if (!validPartySize(partySize)) {
+            renderTableOptions();
+            $("#bookPartySize").focus();
+            return;
+        }
+        if (!suggestedTables(partySize, $("#bookArea").value).some(t => Number(t.tableId) === tableId)) {
+            showNotice("Bạn chọn một bàn phù hợp trước khi gửi yêu cầu nhé.", "error");
+            return;
+        }
         if (!tableId || !customerName || !customerPhone || !reservedFrom || !reservedTo) {
             showNotice("Vui lòng điền đầy đủ bàn, họ tên, số điện thoại và thời gian.", "error");
             return;
@@ -326,7 +368,7 @@
                 note: note || null
             });
             $("#bookNote").value = "";
-            showNotice("Đặt bàn thành công!", "success");
+            showNotice("Đã gửi yêu cầu đặt bàn. Bạn có thể theo dõi xác nhận trong lịch đặt.", "success");
         });
     });
 
@@ -337,6 +379,16 @@
         const id = Number(btn.dataset.id);
         const action = btn.dataset.action;
 
+        if (action === "table-qr") {
+            if (!isCustomerView()) return;
+            const reservation = state.myReservations.find(r => Number(r.reservationId) === id && ["Confirmed", "Seated"].includes(r.status));
+            if (!reservation) return;
+            const table = state.tables.find(t => Number(t.tableId) === Number(reservation.tableId));
+            const area = table?.areaName ? ` · ${table.areaName}` : "";
+            $("#reservationQrTable").textContent = `Bàn ${reservation.tableNumber || table?.tableNumber || reservation.tableId}${area}`;
+            $("#reservationQrDialog").showModal();
+            return;
+        }
         if (action === "momo") {
             await runAction(async () => {
                 const intent = await api.post(`/reservations/${id}/deposit/momo`);
@@ -444,6 +496,7 @@
             $("#bookName").value = user.fullName || user.userName || "";
             if (user.phone) $("#bookPhone").value = user.phone;
             initDefaultBookingTimes();
+            renderTableOptions();
         }
         refresh();
     });

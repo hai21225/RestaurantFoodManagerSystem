@@ -156,6 +156,8 @@
                 return {
                     id: table.tableId,
                     name: `Bàn ${table.tableNumber}`,
+                    tableNumber: table.tableNumber,
+                    qrToken: table.qrToken,
                     area: table.areaId ? String(table.areaId) : "unassigned",
                     areaLabel: table.areaName || "Chưa phân khu",
                     seats: table.capacity,
@@ -396,6 +398,7 @@
 
                 <div class="detail-actions">
                     ${orderAction}
+                    ${canPlaceOrder() && isActive && !isMaintenance && table.qrToken ? '<button class="secondary-action" type="button" data-action="view-table-qr">Xem QR bàn</button>' : ""}
                     ${reservationActions}
                     ${maintenanceAction}
                     ${lifecycleAction}
@@ -563,6 +566,14 @@
 
         const btn = event.target.closest("[data-action]");
         const action = btn?.dataset.action;
+        if (action === "view-table-qr") {
+            if (!canPlaceOrder() || state.loading) return;
+            const table = tablesData.tables.find((item) => item.id === state.selectedTableId);
+            if (!table) return;
+            try { window.restaurantTableQr.open({ tableId: table.id, tableNumber: table.tableNumber, qrToken: table.qrToken, areaName: table.areaLabel, isActive: table.isActive, status: table.status === "inactive" ? "Maintenance" : table.status }); }
+            catch (error) { window.alert(error.message); }
+            return;
+        }
         if (action === "seat-reservation" || action === "noshow-reservation") {
             if (!canPlaceOrder() || btn.disabled) return;
             const reservationId = Number(btn.dataset.reservationId);

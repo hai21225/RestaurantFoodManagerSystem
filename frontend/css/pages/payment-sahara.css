@@ -1,7 +1,21 @@
 /* SA33 cash desk: one queue rail and one paper invoice, with a separate ledger workspace. */
 .service-workspace--payment .payment-screen { display: grid; gap: 18px; max-width: 1540px; margin: 0 auto; }
+.service-workspace--payment .cashier-shift-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    cursor: pointer;
+    list-style: none;
+}
+.cashier-shift-summary::-webkit-details-marker { display: none; }
+.cashier-shift-card:not([open]) .cashier-shift-hide,
+.cashier-shift-card[open] .cashier-shift-show { display: none; }
+.cashier-shift-show, .cashier-shift-hide { color: var(--primary-strong); font-size: .85rem; font-weight: 700; }
+.cashier-shift-card[open] .cashier-shift-summary { margin-bottom: 8px; }
 .service-workspace--payment .payment-screen > .section-heading { align-items: center; margin: 0; }
-.service-workspace--payment .section-heading h2 { font-size: clamp(30px, 3vw, 42px); line-height: 1.05; }
+.service-workspace--payment .section-heading h2 { font-size: clamp(28px, 3vw, 38px); line-height: 1.12; }
 .service-workspace--payment .payment-workspace-tabs { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
 .service-workspace--payment .payment-workspace-tabs button { min-height: 48px; padding: 10px 2px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; }
 .service-workspace--payment .payment-workspace-tabs button[aria-selected="true"] { border-bottom-color: var(--primary); color: var(--primary-strong); }
@@ -45,7 +59,7 @@
 .service-workspace--payment .bill-heading { display: grid; gap: 5px; padding-bottom: 24px; margin-bottom: 0; border-bottom: 0; }
 .service-workspace--payment .bill-heading > strong { font-size: 24px; line-height: 1.25; overflow-wrap: anywhere; }
 .service-workspace--payment .bill-heading :is(span, p) { font-size: 12px; line-height: 1.6; }
-.service-workspace--payment .invoice-item-head { display: grid; grid-template-columns: minmax(0, 1fr) 46px 105px; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; }
+.service-workspace--payment .invoice-item-head { display: grid; grid-template-columns: minmax(0, 1fr) 46px 105px; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; font-weight: 600; }
 .service-workspace--payment .invoice-item-head > span:not(:first-child) { text-align: right; }
 .service-workspace--payment .invoice-document .bill-items { display: block; }
 .service-workspace--payment .invoice-document .bill-items li { display: grid; grid-template-columns: minmax(0, 1fr) 46px 105px; align-items: start; gap: 6px 12px; padding: 17px 0; border: 0; border-bottom: 1px solid #eee7dc; border-radius: 0; background: transparent; }
@@ -96,14 +110,14 @@
 .service-workspace--payment .bill-detail > .empty-state { display: grid; place-items: center; min-height: 260px; border: 0; background: transparent; text-align: center; font-size: 15px; }
 .service-workspace--payment .payment-ledger { padding: 26px; margin: 0; }
 .service-workspace--payment .payment-ledger .panel-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 22px; }
-.service-workspace--payment .payment-ledger .panel-header h3 { font-size: 28px; }
+.service-workspace--payment .payment-ledger .panel-header h3 { font-size: 22px; }
 .service-workspace--payment .payment-ledger .panel-header span { font-size: 12px; color: var(--muted); }
 .service-workspace--payment .payment-filters { grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: 12px; align-items: end; padding: 16px; margin-bottom: 24px; border-radius: 10px; background: #f6f0e7; }
-.service-workspace--payment .payment-filters label { gap: 7px; font-size: 12px; }
+.service-workspace--payment .payment-filters label { gap: 7px; font-size: 13px; }
 .service-workspace--payment .payment-filters :is(input, select) { width: 100%; max-width: 100%; min-height: 44px; padding: 10px; border-radius: 8px; }
 .service-workspace--payment .payment-table-wrap { border: 1px solid var(--line); border-radius: 9px; }
 .service-workspace--payment .payment-table { font-size: 13px; }
-.service-workspace--payment .payment-table th { background: #f5eee4; color: #695849; font-size: 11px; }
+.service-workspace--payment .payment-table th { background: #f5eee4; color: #695849; font-size: 13px; }
 .service-workspace--payment .payment-table :is(th, td) { padding: 12px; }
 .service-workspace--payment .payment-table td { overflow-wrap: anywhere; }
 .service-workspace--payment .payment-table tbody tr:last-child td { border-bottom: 0; }
@@ -133,7 +147,7 @@
 }
 @media (max-width: 760px) {
     .service-workspace--payment .payment-screen { gap: 14px; }
-    .service-workspace--payment .section-heading h2 { font-size: 32px; }
+    .service-workspace--payment .section-heading h2 { font-size: 28px; }
     .service-workspace--payment .payment-workspace-tabs { gap: 24px; }
     .service-workspace--payment .payment-workspace-tabs button { flex: 1; }
     .service-workspace--payment .payment-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -156,7 +170,6 @@
     .service-workspace--payment .bill-heading > strong { font-size: 23px; }
     .service-workspace--payment .invoice-item-head,
     .service-workspace--payment .invoice-document .bill-items li { grid-template-columns: minmax(0, 1fr) 30px 82px; gap: 6px; }
-    .service-workspace--payment .invoice-item-head { font-size: 10px; }
     .service-workspace--payment .bill-item-description > strong { font-size: 13px; }
     .service-workspace--payment .bill-item-amount,
     .service-workspace--payment .bill-item-quantity { font-size: 12px; }
@@ -182,7 +195,7 @@
     .service-workspace--payment .payment-table tbody { display: grid; gap: 12px; }
     .service-workspace--payment .payment-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fbf7f1; }
     .service-workspace--payment .payment-table td { display: flex; flex-direction: column; align-items: start; gap: 5px; min-width: 0; padding: 0; border: 0; line-height: 1.5; }
-    .service-workspace--payment .payment-table td::before { content: attr(data-label); color: var(--muted); font-size: 12px; }
+    .service-workspace--payment .payment-table td::before { content: attr(data-label); color: var(--muted); font-size: 13px; }
     .service-workspace--payment .payment-table td:nth-child(5) { grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid var(--line); font-size: 21px; font-weight: 700; white-space: normal; color: var(--primary-strong); }
     .service-workspace--payment .payment-table td:nth-child(5)::before { font-weight: 400; }
     .service-workspace--payment .payment-table td:nth-child(6),

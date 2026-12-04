@@ -1,47 +1,65 @@
-(function () {
-    const $ = (selector) => document.querySelector(selector);
-    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const money = (value) => typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("vi-VN")}đ` : "0đ";
-    const api = window.restaurantApi;
-    const auth = window.restaurantAuth;
-
-    const orderStatusLabels = {
-        Pending: { text: "Chờ bếp nhận", cls: "is-pending" },
-        SentToKitchen: { text: "Đã gửi bếp", cls: "is-pending" },
-        Accepted: { text: "Đã nhận", cls: "is-confirmed" },
-        Preparing: { text: "Đang chế biến", cls: "is-occupied" },
-        Ready: { text: "Sẵn sàng phục vụ", cls: "is-available" },
-        Completed: { text: "Hoàn tất", cls: "is-available" },
-        Paid: { text: "Đã thanh toán", cls: "is-paid" },
-        Cancelled: { text: "Đã hủy", cls: "is-cancelled" }
-    };
-
-    const params = new URLSearchParams(window.location.search);
-    const state = {
-        qrToken: (params.get("qrToken") || "").trim(),
-        tableId: Number(params.get("tableId")) || 0,
-        tables: [],
-        menuPage:1, menuTotal:0, availableTotal:0, menuLoading:false, menuVersion:0,
-        categories: [],
-        foods: [],
-        selectedCategory: "all",
-        search: "",
-        cart: [],
-        myOrders: [], openOrders: [], ordersPage: 1, ordersTotal: 0, ordersLoading: false, ordersError: false, ordersVersion: 0,
-        activeDish: null,
-        busy: false
-    };
-
-    const menuFoods = new Map();
-    function showNotice(text, type = "") {
-        const el = $("#qrNotice");
-        if (!text) {
-            el.hidden = true;
-            el.textContent = "";
+(function() {
+        const params = new URLSearchParams(window.location.search);
+        const qrToken = (params.get("qrToken") || "").trim();
+        if (!qrToken) {
+            window.location.replace(new URL("public-menu.html", window.location.href).href);
             return;
         }
-        el.textContent = text;
-        el.className = `v2-notice${type ? ` is-${type}` : ""}`;
+
+        const $ = (selector) => document.querySelector(selector);
+        const esc = (value) => String(value ? ? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        const money = (value) => typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("vi-VN")}đ` : "0đ";
+        const api = window.restaurantApi;
+        const auth = window.restaurantAuth;
+
+        const orderStatusLabels = {
+            Pending: { text: "Chờ bếp nhận", cls: "is-pending" },
+            SentToKitchen: { text: "Đã gửi bếp", cls: "is-pending" },
+            Accepted: { text: "Đã nhận", cls: "is-confirmed" },
+            Preparing: { text: "Đang chế biến", cls: "is-occupied" },
+            Ready: { text: "Sẵn sàng phục vụ", cls: "is-available" },
+            Completed: { text: "Hoàn tất", cls: "is-available" },
+            Paid: { text: "Đã thanh toán", cls: "is-paid" },
+            Cancelled: { text: "Đã hủy", cls: "is-cancelled" }
+        };
+
+        const state = {
+            qrToken,
+            tableId: Number(params.get("tableId")) || 0,
+            table: null,
+            menuPage: 1,
+            menuTotal: 0,
+            availableTotal: 0,
+            menuLoading: false,
+            menuVersion: 0,
+            menuError: false,
+            categories: [],
+            foods: [],
+            selectedCategory: "all",
+            search: "",
+            cart: [],
+            myOrders: [],
+            openOrders: [],
+            ordersPage: 1,
+            ordersTotal: 0,
+            ordersLoading: false,
+            ordersError: false,
+            ordersVersion: 0,
+            activeDish: null,
+            busy: false
+        };
+
+        const menuFoods = new Map();
+
+        function showNotice(text, type = "") {
+            const el = $("#qrNotice");
+            if (!text) {
+                el.hidden = true;
+                el.textContent = "";
+                return;
+            }
+            el.textContent = text;
+            el.className = `v2-notice${type ? ` is-${type}` : ""}`;
         el.hidden = false;
     }
 
@@ -62,43 +80,23 @@
         }
     }
 
-    function renderTableSelectors() {
-        const activeTables = state.tables.filter((t) => t.status !== "Maintenance");
-        const options = activeTables.map((t) =>
-            `<option value="${t.tableId}">Bàn ${esc(t.tableNumber)} (${esc(t.areaName || "Khu chung")})</option>`
-        ).join("");
-        $("#manualTableSelect").innerHTML = options || '<option value="">Không có bàn</option>';
-        $("#qrTableSelect").innerHTML = '<option value="">-- Chọn bàn --</option>' + options;
-        if (state.tableId > 0) {
-            $("#manualTableSelect").value = String(state.tableId);
-            $("#qrTableSelect").value = String(state.tableId);
-        }
-        const selected = activeTables.find((t) => t.tableId === state.tableId);
+    function renderTableContext() {
+        const selected = state.table;
         $("#qrTableTitle").textContent = selected ? `Bàn ${selected.tableNumber} · ${selected.areaName || "Khu chung"}` : "Chưa chọn bàn";
-        $("#qrTableSelect").hidden = Boolean(selected);
-        $("#qrTokenDisplay").textContent = state.qrToken ? `Mã QR: ${state.qrToken}` : "";
-    }
-
-    function renderGate() {
-        const hasToken = Boolean(state.qrToken);
-        $("#qrGatePanel").hidden = hasToken;
-        $("#qrWorkspace").hidden = !hasToken;
-        renderTableSelectors();
     }
 
     function renderCategories() {
-        const list = [{ id: "all", name: "Tất cả" }, ...state.categories];
-        $("#qrCategoryTabs").innerHTML = list.map((cat) => {
-            const count = cat.id === "all" ? state.availableTotal : cat.count;
-            const active = state.selectedCategory === cat.id;
-            return `<button type="button" class="v2-pill${active ? " is-active" : ""}" role="tab"
-                aria-selected="${active}" data-category-id="${esc(cat.id)}">${esc(cat.name)} (${count})</button>`;
-        }).join("");
+        const select = $("#qrMenuCategory");
+        const shown = state.categories.filter((cat) => cat.count > 0 || cat.id === state.selectedCategory);
+        select.innerHTML = '<option value="all">Tất cả danh mục</option>' + shown.map((cat) =>
+            `<option value="${esc(cat.id)}">${esc(cat.name)}</option>`
+        ).join("");
+        select.value = state.selectedCategory;
     }
 
     function renderMenu() {
         const visible = state.foods;
-        $("#qrFoodCount").textContent = `${visible.length} món`;
+        $("#qrFoodCount").textContent = `${state.menuTotal} món`;
         if (!visible.length) {
             $("#qrFoodGrid").innerHTML = '<div class="empty-state"><strong>Không tìm thấy món</strong><span>Thử từ khóa khác hoặc chọn Tất cả.</span></div>';
             return;
@@ -232,6 +230,7 @@
             }
             state.qrToken = cleaned;
             state.tableId = table.tableId;
+            state.table = table;
             return true;
         } catch (error) {
             state.qrToken = "";
@@ -241,47 +240,56 @@
     }
 
     function renderMenuPager() {
-        $("#menuPage").textContent = `Trang ${state.menuPage} / ${Math.max(1, Math.ceil(state.menuTotal / 10))} · ${state.menuTotal} món`;
+        const last = Math.max(1, Math.ceil(state.menuTotal / 10));
+        $("#menuPager").hidden = state.menuError || last <= 1;
+        $("#menuPage").textContent = `Trang ${state.menuPage} / ${last}`;
         $("#menuPrev").disabled = state.menuLoading || state.menuPage <= 1;
-        $("#menuNext").disabled = state.menuLoading || state.menuPage * 10 >= state.menuTotal;
+        $("#menuNext").disabled = state.menuLoading || state.menuPage >= last;
     }
-    async function loadMenu() {
+    async function loadMenu(focusResults = false) {
         const version = ++state.menuVersion; state.menuLoading = true; renderMenuPager();
         try {
             const q = new URLSearchParams({page:String(state.menuPage),pageSize:"10",search:state.search});
             if (state.selectedCategory !== "all") q.set("categoryId",state.selectedCategory);
             const data = await api.get(`/menu/paged?${q}`);
             if (version !== state.menuVersion) return;
+            if (state.selectedCategory !== "all" && !data.categories.some((cat) => String(cat.categoryId) === state.selectedCategory)) {
+                state.selectedCategory = "all";
+                state.menuPage = 1;
+                return loadMenu(focusResults);
+            }
             const last = Math.max(1, Math.ceil(data.total / 10));
-            if (state.menuPage > last) { state.menuPage = last; return loadMenu(); }
+            if (state.menuPage > last) { state.menuPage = last; return loadMenu(focusResults); }
             state.categories = data.categories.map(c=>({id:String(c.categoryId),name:c.categoryName,count:c.count}));
             state.availableTotal=data.categories.reduce((sum,c)=>sum+c.count,0); state.menuTotal=data.total;
+            state.menuError = false;
             state.foods=data.items.flatMap(c=>c.foods.map(f=>({...f,categoryId:String(c.categoryId)})));
             for (const [id] of menuFoods) if (!state.cart.some(item=>item.foodId===id)) menuFoods.delete(id);
             state.foods.forEach(food=>menuFoods.set(food.foodId,food));
             renderCategories(); renderMenu();
-        } catch (error) { if (version === state.menuVersion) showNotice(error.message || "Không tải được thực đơn.","error"); }
+            if (focusResults) {
+                $("#qrFoodGrid").scrollIntoView({ block: "start" });
+                $("#qrFoodGrid").focus({ preventScroll: true });
+            }
+        } catch (error) {
+            if (version !== state.menuVersion) return;
+            state.menuError = true;
+            $("#qrFoodCount").textContent = "Chưa tải được thực đơn";
+            $("#qrFoodGrid").innerHTML = `<div class="empty-state"><strong>Chưa tải được thực đơn</strong><span>${esc(error.message)}</span></div>`;
+        }
         finally { if (version === state.menuVersion) { state.menuLoading = false; renderMenuPager(); } }
     }
     let menuSearchTimer;
-    for (const [id,delta] of [["#menuPrev",-1],["#menuNext",1]]) $(id).addEventListener("click",()=>{if (!state.menuLoading) {state.menuPage+=delta;loadMenu();}});
+    for (const [id,delta] of [["#menuPrev",-1],["#menuNext",1]]) $(id).addEventListener("click",()=>{if (!state.menuLoading) {state.menuPage+=delta;loadMenu(true);}});
 
     async function loadInitialData() {
         try {
-            const [tables] = await Promise.all([
-                api.get("/public/tables"),
-                loadMenu()
-            ]);
-            state.tables = Array.isArray(tables) ? tables : [];
-            if (state.qrToken) {
-                await verifyQrToken(state.qrToken, state.tableId);
-            }
-            renderGate();
-            renderCategories();
-            renderMenu();
-            await loadMyOrders();
+            if (!await verifyQrToken(state.qrToken, state.tableId)) return;
+            renderTableContext();
+            $("#qrWorkspace").hidden = false;
+            await Promise.all([loadMenu(), loadMyOrders()]);
         } catch (error) {
-            showNotice(error.message || "Không thể tải thực đơn và danh sách bàn.", "error");
+            showNotice(error.message || "Không thể tải phiên gọi món tại bàn.", "error");
         }
     }
 
@@ -312,35 +320,9 @@
         $("#qrDishDialog").showModal();
     }
 
-    $("#qrManualForm").addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const tId = Number($("#manualTableSelect").value);
-        const token = $("#manualQrInput").value.trim();
-        if (!token) {
-            showNotice("Vui lòng nhập mã QR bàn.", "error");
-            return;
-        }
-        showNotice("");
-        const ok = await verifyQrToken(token, tId);
-        renderGate();
-        if (ok) renderCart();
-    });
-
-    $("#changeQrBtn").addEventListener("click", () => {
-        state.qrToken = "";
-        renderGate();
-    });
-
-    $("#qrTableSelect").addEventListener("change", (event) => {
-        state.tableId = Number(event.target.value) || 0;
-        renderTableSelectors();
-        renderCart();
-    });
-
-    $("#qrCategoryTabs").addEventListener("click", (event) => {
-        const btn = event.target.closest("[data-category-id]");
-        if (!btn) return;
-        state.selectedCategory = btn.dataset.categoryId;
+    $("#qrMenuCategory").addEventListener("change", (event) => {
+        clearTimeout(menuSearchTimer);
+        state.selectedCategory = event.target.value;
         state.menuPage = 1; loadMenu();
     });
 

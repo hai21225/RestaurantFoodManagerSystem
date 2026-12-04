@@ -53,14 +53,12 @@
 
     const tablesItem = navigation.querySelector('[data-page$="tables.html"]');
     const reservationsItem = createNavButton("../../pages/reservations.html", "Đặt bàn", "nav-reservations");
-    const qrOrderItem = createNavButton("../../pages/qr-order.html", "Gọi món QR", "nav-qr-order", true);
     const publicMenuItem = createNavButton("../../pages/public-menu.html", "Thực đơn", "nav-public-menu", true);
     if (tablesItem) {
         tablesItem.after(reservationsItem);
-        reservationsItem.after(qrOrderItem);
-        qrOrderItem.after(publicMenuItem);
+        reservationsItem.after(publicMenuItem);
     } else {
-        navigation.append(reservationsItem, qrOrderItem, publicMenuItem);
+        navigation.append(reservationsItem, publicMenuItem);
     }
 
     const catalogItem = createNavButton("../../pages/recipes.html", "Nguyên liệu / Công thức", "nav-catalog");

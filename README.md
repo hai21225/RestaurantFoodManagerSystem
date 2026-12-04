@@ -15,6 +15,11 @@
 
 ---
 
+Chức năng chính: quản lý bàn và đặt bàn trước, gọi món tại bàn/QR, xử lý và in phiếu
+bếp, thu tiền và ca thu ngân, kho–nhập hàng, thực đơn–công thức, nhân viên–phân quyền,
+báo cáo và xuất CSV. Khách hàng có thể xem thực đơn và đăng ký đặt bàn.
+Bản này bổ sung gợi ý món bằng AI, trợ lý phân tích báo cáo cho quản trị viên
+và phân trang cho các danh sách lớn.
 
 ## Chuẩn bị
 

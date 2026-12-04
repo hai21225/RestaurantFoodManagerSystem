@@ -36,6 +36,7 @@
 
     function renderSlip(ticket, { scope = "active", isReprint = false, generatedAt = Date.now() } = {}) {
         const source = ticket && typeof ticket === "object" ? ticket : {};
+        const submitter = window.restaurantOrderSubmitters.identity(source);
         const full = scope === "all";
         const orderIsClosed = ["paid", "cancelled"].includes(normalizeStatus(source.order?.status));
         const rows = (Array.isArray(source.items) ? source.items : [])
@@ -56,7 +57,7 @@
                 return `<article class="kitchen-slip${isReprint === true ? " is-reprint" : ""}">
                     <header class="kitchen-slip-header">
                         ${isReprint === true ? '<p class="kitchen-slip-reprint">BẢN IN LẠI</p>' : ""}
-                        <h1 class="kitchen-slip-title">PHIẾU BẾP</h1>
+                        <h1 class="kitchen-slip-title">Phiếu bếp · DongHai</h1>
                         ${orderIsClosed ? closedWarning : ""}
                         <p class="kitchen-slip-table">Bàn ${text(source.tableNumber)}</p>
                         <p class="kitchen-slip-position">Tờ ${index + 1}/${rows.length} · mỗi món một phiếu</p>
@@ -75,7 +76,7 @@
                         <div><dt>Phiếu</dt><dd>#${text(source.kitchenOrderId)}</dd></div>
                         <div><dt>Đơn</dt><dd>#${text(source.orderId ?? source.order?.orderId)}</dd></div>
                         <div><dt>Dòng món</dt><dd>#${text(item.orderItemId ?? item.id)}</dd></div>
-                        <div><dt>Phục vụ</dt><dd>${text(source.waiterName)}</dd></div>
+                        <div><dt>${text(submitter.label)}</dt><dd>${text(submitter.name)}</dd></div>
                     </dl>
                     ${source.order?.note ? `<div class="kitchen-slip-order-note"><strong>Ghi chú đơn</strong><p>${note(source.order.note)}</p></div>` : ""}
                     <footer class="kitchen-slip-footer"><p>Lập bản in lúc: ${dateText(generatedEpoch)} <small>(giờ Việt Nam trên thiết bị)</small></p>

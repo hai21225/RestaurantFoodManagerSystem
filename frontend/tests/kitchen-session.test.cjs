@@ -37,6 +37,28 @@ function setup({ role = 'Chef', saved = storage() } = {}) {
 }
 const writes = (b) => b.requests.filter((r) => r.method !== 'get');
 
+test('Nguồn người gửi đi qua cả snapshot mở và tải phiếu đóng ngoài trang để in lại', async () => {
+    const b = setup();
+    const source = { submittedByUserId: 3, submittedByType: 'Customer', submittedByName: 'Đông', submissionKind: 'OrderSubmission' };
+    Object.assign(b.server.tickets[0], source);
+    await b.session.refresh();
+    for (const [key, value] of Object.entries(source)) assert.equal(b.session.tickets[0][key], value);
+    b.session.paged = true;
+    b.server.tickets[0].status = 'Completed'; b.server.order.status = 'Paid';
+    b.server.get = async route => {
+        if (route.startsWith('/management/kitchen/queue?')) return { items: [], total: 0 };
+        if (route === '/management/kitchen/orders/10') return b.server.tickets[0];
+        if (route === '/management/kitchen/orders/10/items') return b.server.items;
+        if (route === '/orders/42') return b.server.order;
+        throw new Error('Unexpected route ' + route);
+    };
+    await b.session.load(10);
+    assert.equal(b.session.tickets.length, 0);
+    assert.equal(b.session.receipt.status, 'Completed');
+    for (const [key, value] of Object.entries(source)) assert.equal(b.session.receipt[key], value);
+    assert.equal(writes(b).length, 0);
+});
+
 test('poll snapshot phiếu mở, dùng order details lấy lý do, không gọi lịch sử Chef bị cấm', async () => {
     const b=setup(); b.server.order.items[0].cancelReason='Thiếu thực tế';
     await b.session.refresh();

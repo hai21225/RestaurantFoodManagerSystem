@@ -1,15 +1,21 @@
 <!DOCTYPE html>
 <html lang="vi">
-<head>
-    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Báo cáo - Restaurant Food Manager</title>
-    <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1"><link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1"><link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
-    <link rel="stylesheet" href="../css/pages/management.css"><link rel="stylesheet" href="../css/pages/reports.css?v=20261101-f5-ui">
 
-<link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
-<link rel="stylesheet" href="../css/pages/management-sahara.css?v=20261112-stitch-layout3">
-<link rel="stylesheet" href="../css/pages/ai-assistant.css?v=20261130-menu16">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Báo cáo - DongHai</title>
+    <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
+    <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
+    <link rel="stylesheet" href="../css/components.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/management.css">
+    <link rel="stylesheet" href="../css/pages/reports.css?v=20261101-f5-ui">
+
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/management-sahara.css?v=20261112-stitch-layout3">
+    <link rel="stylesheet" href="../css/pages/ai-assistant.css?v=admin-chat2">
 </head>
+
 <body class="reporting-page revenue-page service-workspace service-workspace--management">
     <div class="app-shell">
         <aside class="sidebar" aria-label="Điều hướng chính">
@@ -24,58 +30,111 @@
             </nav>
         </aside>
         <div class="workspace">
-            <header class="topbar"><div><p class="eyebrow">Quản lý nhà hàng</p><h1>Báo cáo doanh thu</h1></div><div class="operator"><span class="operator-role">Quản trị</span><strong>Chưa đăng nhập</strong></div></header>
+            <header class="topbar">
+                <div>
+                    <p class="eyebrow">Quản lý nhà hàng</p>
+                    <h1>Báo cáo doanh thu</h1>
+                </div>
+                <div class="operator"><span class="operator-role">Quản trị</span><strong>Chưa đăng nhập</strong></div>
+            </header>
             <main class="content">
-                <section id="reportsAccess" class="panel reporting-access" hidden><h2>Báo cáo dành cho Quản trị viên</h2><p>Tài khoản hiện tại chưa có quyền xem doanh thu.</p><a href="../index.html">Về trang chọn nghiệp vụ</a></section>
+                <section id="reportsAccess" class="panel reporting-access" hidden>
+                    <h2>Báo cáo dành cho Quản trị viên</h2>
+                    <p>Tài khoản hiện tại chưa có quyền xem doanh thu.</p><a href="../index.html">Về trang chọn nghiệp vụ</a></section>
                 <section id="reportsContent" aria-labelledby="pageTitle">
-                    <div class="section-heading report-heading"><div><div class="reporting-breadcrumb"><a href="../index.html">Tổng quan</a><span aria-hidden="true">/</span><span>Báo cáo</span></div><h2 id="pageTitle">Bức tranh doanh thu</h2></div></div>
+                    <div class="section-heading report-heading">
+                        <div>
+                            <div class="reporting-breadcrumb"><a href="../index.html">Tổng quan</a><span aria-hidden="true">/</span><span>Báo cáo</span></div>
+                            <h2 id="pageTitle">Bức tranh doanh thu</h2>
+                        </div>
+                    </div>
                     <p id="reportNotice" class="reporting-notice" role="status"></p>
                     <form id="reportFilters" class="panel management-toolbar">
-                        <div class="field"><span class="field-label" id="reportPeriodLabel">Kỳ báo cáo</span><div class="report-period-switch" role="group" aria-labelledby="reportPeriodLabel"><button type="button" data-report-period="day" aria-pressed="true">Ngày</button><button type="button" data-report-period="week" aria-pressed="false">Tuần</button><button type="button" data-report-period="month" aria-pressed="false">Tháng</button></div><select id="reportPeriod" name="period" aria-label="Kỳ báo cáo" hidden><option value="day">Theo ngày</option><option value="week">Theo tuần</option><option value="month">Theo tháng</option></select></div>
+                        <div class="field"><span class="field-label" id="reportPeriodLabel">Kỳ báo cáo</span>
+                            <div class="report-period-switch" role="group" aria-labelledby="reportPeriodLabel"><button type="button" data-report-period="day" aria-pressed="true">Ngày</button><button type="button" data-report-period="week" aria-pressed="false">Tuần</button><button type="button" data-report-period="month" aria-pressed="false">Tháng</button></div>
+                            <select
+                                id="reportPeriod" name="period" aria-label="Kỳ báo cáo" hidden>
+                                <option value="day">Theo ngày</option>
+                                <option value="week">Theo tuần</option>
+                                <option value="month">Theo tháng</option>
+                                </select>
+                        </div>
                         <label class="field"><span class="field-label">Ngày trong kỳ</span><input id="reportDate" name="date" type="date"></label>
                         <button class="secondary-action" id="loadRevenue" type="submit">Xem báo cáo</button>
                         <button class="primary-action export-action" type="button" id="exportRevenue" disabled>Tải báo cáo CSV ↓</button>
                     </form>
-                    <p class="reporting-caption report-timezone">Giờ Việt Nam · Tuần bắt đầu từ thứ Hai</p>
+                    <p id="reportTimezone" class="reporting-caption report-timezone">Giờ Việt Nam · Tuần bắt đầu từ thứ Hai</p>
                     <p id="reportFilterHint" class="reporting-caption"></p>
                     <div class="admin-tabs" role="tablist" aria-label="Loại báo cáo" style="margin: 14px 0 18px; display: flex; flex-wrap: wrap;">
                         <button class="admin-tab is-active" type="button" role="tab" aria-selected="true" data-report-tab="revenue">Doanh thu</button>
                         <button class="admin-tab" type="button" role="tab" aria-selected="false" data-report-tab="top-dishes">Top món bán chạy</button>
                         <button class="admin-tab" type="button" role="tab" aria-selected="false" data-report-tab="profitability">Giá vốn &amp; Lợi nhuận (COGS)</button>
-                        <button class="admin-tab" type="button" role="tab" aria-selected="false" data-report-tab="ai-assistant">trợ lí AI donghai</button>
+                        <button class="admin-tab" type="button" role="tab" aria-selected="false" data-report-tab="ai-assistant">Trợ lý AI Đông Hải</button>
                     </div>
                     <div id="tabRevenuePanel" role="tabpanel">
-                    <nav class="report-section-links" aria-label="Đi đến phần báo cáo"><a href="#chartTitle">Biểu đồ ↓</a><a href="#reportDetailTitle">Bảng số liệu ↓</a></nav>
-                    <p id="reportEmpty" class="report-empty" role="status"></p>
-                    <div class="management-summary report-metrics" id="revenueSummary" aria-label="Kết quả báo cáo"></div>
-                    <div class="report-overview">
-                        <section class="panel revenue-chart-panel" aria-labelledby="chartTitle">
-                            <div class="panel-header"><div><h3 id="chartTitle">Biểu đồ doanh thu</h3><p id="reportRange" class="report-range"></p></div><span class="chart-unit">VND · đã thu</span></div>
-                            <div id="reportChart" class="revenue-chart-wrap" aria-label="Doanh thu theo thời gian"></div>
-                            <p id="chartSelection" class="chart-selection" role="status"></p>
-                            <p id="chartHint" class="reporting-caption chart-hint"></p>
+                        <nav class="report-section-links" aria-label="Đi đến phần báo cáo"><a href="#chartTitle">Biểu đồ ↓</a><a href="#reportDetailTitle">Bảng số liệu ↓</a></nav>
+                        <p id="reportEmpty" class="report-empty" role="status"></p>
+                        <div class="management-summary report-metrics" id="revenueSummary" aria-label="Kết quả báo cáo"></div>
+                        <div class="report-overview">
+                            <section class="panel revenue-chart-panel" aria-labelledby="chartTitle">
+                                <div class="panel-header">
+                                    <div>
+                                        <h3 id="chartTitle">Biểu đồ doanh thu</h3>
+                                        <p id="reportRange" class="report-range"></p>
+                                    </div><span class="chart-unit">VND · đã thu</span></div>
+                                <div id="reportChart" class="revenue-chart-wrap" aria-label="Doanh thu theo thời gian"></div>
+                                <p id="chartSelection" class="chart-selection" role="status"></p>
+                                <p id="chartHint" class="reporting-caption chart-hint"></p>
+                            </section>
+                        </div>
+                        <section class="panel report-detail" aria-labelledby="reportDetailTitle">
+                            <div class="panel-header">
+                                <h3 id="reportDetailTitle">Chi tiết số liệu</h3><label class="report-activity-filter"><input id="onlyWithActivity" type="checkbox" checked> Chỉ hiện nhóm có giao dịch</label></div>
+                            <p id="reportRowsHint" class="reporting-caption"></p>
+                            <div class="report-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn">
+                                <table class="revenue-table">
+                                    <caption class="sr-only">Số liệu doanh thu và đơn đã thu theo khung giờ hoặc ngày</caption>
+                                    <thead>
+                                        <tr>
+                                            <th id="groupHeading">Khung giờ</th>
+                                            <th>Doanh thu (VND)</th>
+                                            <th>Đơn đã thu</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="revenueRows"></tbody>
+                                    <tfoot id="revenueFoot"></tfoot>
+                                </table>
+                            </div>
+                            <p id="reportUpdated" class="reporting-caption"></p>
                         </section>
-                    </div>
-                    <section class="panel report-detail" aria-labelledby="reportDetailTitle">
-                        <div class="panel-header"><h3 id="reportDetailTitle">Chi tiết số liệu</h3><label class="report-activity-filter"><input id="onlyWithActivity" type="checkbox" checked> Chỉ hiện nhóm có giao dịch</label></div>
-                        <p id="reportRowsHint" class="reporting-caption"></p>
-                        <div class="report-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn"><table class="revenue-table"><caption class="sr-only">Số liệu doanh thu và đơn đã thu theo khung giờ hoặc ngày</caption>
-                            <thead><tr><th id="groupHeading">Khung giờ</th><th>Doanh thu (VND)</th><th>Đơn đã thu</th></tr></thead><tbody id="revenueRows"></tbody><tfoot id="revenueFoot"></tfoot>
-                        </table></div>
-                        <p id="reportUpdated" class="reporting-caption"></p>
-                    </section>
-                    <p class="reporting-caption report-footnote">Doanh thu chỉ gồm giao dịch đã thu, loại khoản đã hoàn tiền. CSV gồm toàn bộ nhóm thời gian và lấy số liệu mới nhất của kỳ tại lúc xuất.</p>
+                        <p class="reporting-caption report-footnote">Doanh thu chỉ gồm giao dịch đã thu, loại khoản đã hoàn tiền. CSV gồm toàn bộ nhóm thời gian và lấy số liệu mới nhất của kỳ tại lúc xuất.</p>
                     </div>
 
                     <section id="tabTopDishesPanel" class="panel report-detail" hidden role="tabpanel" aria-labelledby="topDishesTitle">
                         <div class="panel-header">
-                            <div><h3 id="topDishesTitle">Top món bán chạy</h3><p id="topDishesHint" class="reporting-caption"></p></div>
+                            <div>
+                                <h3 id="topDishesTitle">Top món bán chạy</h3>
+                                <p id="topDishesHint" class="reporting-caption"></p>
+                            </div>
                             <button class="secondary-action" type="button" id="exportTopDishes" disabled>Xuất CSV Top món ↓</button>
                         </div>
-                        <div class="report-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn"><table class="revenue-table"><caption class="sr-only">Danh sách top món bán chạy theo số lượng và doanh thu</caption>
-                            <thead><tr><th>Món ăn</th><th>Kích cỡ</th><th>Số lượng</th><th>Doanh thu</th><th>Giá vốn (COGS)</th><th>Lợi nhuận gộp</th><th>Biên LN (%)</th></tr></thead>
-                            <tbody id="topDishesRows"></tbody>
-                        </table></div>
+                        <div class="report-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn">
+                            <table class="revenue-table">
+                                <caption class="sr-only">Danh sách top món bán chạy theo số lượng và doanh thu</caption>
+                                <thead>
+                                    <tr>
+                                        <th>Món ăn</th>
+                                        <th>Kích cỡ</th>
+                                        <th>Số lượng</th>
+                                        <th>Doanh thu</th>
+                                        <th>Giá vốn (COGS)</th>
+                                        <th>Lợi nhuận gộp</th>
+                                        <th>Biên LN (%)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="topDishesRows"></tbody>
+                            </table>
+                        </div>
                     </section>
 
                     <section id="tabProfitabilityPanel" hidden role="tabpanel" aria-labelledby="profitabilityTitle">
@@ -83,88 +142,110 @@
                         <div class="management-summary report-metrics" id="profitabilitySummary" aria-label="Tổng hợp giá vốn và lợi nhuận" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 18px;"></div>
                         <section class="panel report-detail">
                             <div class="panel-header">
-                                <div><h3 id="profitabilityTitle">Giá vốn &amp; Lợi nhuận (COGS)</h3><p id="profitabilityHint" class="reporting-caption"></p></div>
+                                <div>
+                                    <h3 id="profitabilityTitle">Giá vốn &amp; Lợi nhuận (COGS)</h3>
+                                    <p id="profitabilityHint" class="reporting-caption"></p>
+                                </div>
                                 <button class="secondary-action" type="button" id="exportProfitability" disabled>Xuất CSV Giá vốn ↓</button>
                             </div>
                             <nav id="profitPager" class="list-pagination" aria-label="Phân trang lợi nhuận" hidden><button type="button" id="profitPrev" class="secondary-action">Trang trước</button><span id="profitPage" role="status"></span><button type="button" id="profitNext" class="secondary-action">Trang sau</button></nav>
-                        <div class="report-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn"><table class="revenue-table"><caption class="sr-only">Chi tiết giá vốn và lợi nhuận gộp theo món</caption>
-                                <thead><tr><th>Món ăn</th><th>Kích cỡ</th><th>Số lượng</th><th>Doanh thu</th><th>Giá vốn (COGS)</th><th>Lợi nhuận gộp</th><th>Biên LN (%)</th></tr></thead>
-                                <tbody id="profitabilityRows"></tbody>
-                            </table></div>
+                            <div class="report-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn">
+                                <table class="revenue-table">
+                                    <caption class="sr-only">Chi tiết giá vốn và lợi nhuận gộp theo món</caption>
+                                    <thead>
+                                        <tr>
+                                            <th>Món ăn</th>
+                                            <th>Kích cỡ</th>
+                                            <th>Số lượng</th>
+                                            <th>Doanh thu</th>
+                                            <th>Giá vốn (COGS)</th>
+                                            <th>Lợi nhuận gộp</th>
+                                            <th>Biên LN (%)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="profitabilityRows"></tbody>
+                                </table>
+                            </div>
                         </section>
                     </section>
 
-                    <section id="tabAiAssistantPanel" hidden role="tabpanel" aria-labelledby="aiAssistantTitle">
-                        <details class="panel ai-config-card" id="aiConfigDetails">
-                            <summary class="ai-config-summary">
-                                <span class="ai-config-title-group">
-                                    <span id="aiAssistantTitle">Cấu hình kết nối Qwen (Kaggle / ngrok)</span>
-                                    <span id="aiConnectionBadge" class="ai-status-pill is-fallback">Đang kiểm tra…</span>
-                                </span>
-                                <span class="reporting-caption">Nhấn để mở / đóng</span>
-                            </summary>
-                            <div class="ai-config-body">
-                                <div class="ai-config-grid">
-                                    <label class="ai-config-field">
-                                        <span>URL Tunnel ngrok (OpenAI-compatible)</span>
-                                        <input id="aiBaseUrlInput" type="url" placeholder="https://xxxx.ngrok-free.app" autocomplete="off">
-                                    </label>
-                                    <label class="ai-config-field">
-                                        <span>Tên Model Qwen</span>
-                                        <input id="aiModelInput" type="text" list="aiModelList" placeholder="Qwen/Qwen2.5-7B-Instruct" autocomplete="off">
-                                        <datalist id="aiModelList"></datalist>
-                                    </label>
-                                    <label class="ai-config-field">
-                                        <span>API Key (Tuỳ chọn)</span>
-                                        <input id="aiApiKeyInput" type="password" placeholder="Không bắt buộc nếu không đặt key" autocomplete="new-password">
-                                    </label>
-                                </div>
-                                <div class="ai-config-actions">
-                                    <button class="secondary-action" type="button" id="aiPingBtn">Kiểm tra &amp; Lấy model</button>
-                                    <button class="primary-action" type="button" id="aiSaveConfigBtn">Lưu cấu hình runtime</button>
-                                    <span class="reporting-caption">Lưu ngoài Git, áp dụng tức thì không cần khởi động lại Backend.</span>
-                                </div>
-                                <p id="aiConfigMessage" class="reporting-notice" role="status" hidden></p>
-                            </div>
-                        </details>
-
-                        <div class="ai-chip-bar" id="aiSliceChips" aria-label="Chủ đề phân tích nhanh">
-                            <button type="button" class="ai-chip" data-ai-slice="overview" data-ai-prompt="Phân tích tổng quan sức khoẻ vận hành nhà hàng 7 ngày gần nhất và đề xuất hành động ưu tiên">Tổng quan 5 mảng (7 ngày)</button>
-                            <button type="button" class="ai-chip" data-ai-slice="revenue" data-ai-prompt="So sánh doanh thu, khung giờ cao điểm và cơ cấu thanh toán 7 ngày gần nhất so với kỳ trước">Doanh thu &amp; Khung giờ</button>
-                            <button type="button" class="ai-chip" data-ai-slice="menu" data-ai-prompt="Phân tích Top 8 món bán chạy, biên lợi nhuận gộp (COGS) và các món chưa phát sinh doanh số">Thực đơn &amp; Biên lãi (COGS)</button>
-                            <button type="button" class="ai-chip" data-ai-slice="inventory" data-ai-prompt="Kiểm tra tồn kho nguyên liệu và dự báo nguyên liệu nào sắp cạn hàng trong 3 ngày tới">Dự báo cạn kho</button>
-                            <button type="button" class="ai-chip" data-ai-slice="kitchen" data-ai-prompt="Đánh giá tốc độ ra món của bếp, số phiếu trễ quá 20 phút và nguyên nhân huỷ món">Tốc độ bếp &amp; Huỷ món</button>
-                            <button type="button" class="ai-chip" data-ai-slice="tables_promos" data-ai-prompt="Phân tích doanh thu theo khu vực bàn, tỷ lệ khách huỷ/no-show đặt bàn và hiệu quả khuyến mãi">Bàn, Đặt chỗ &amp; Khuyến mãi</button>
+                    <section id="tabAiAssistantPanel" hidden role="tabpanel" aria-label="Trợ lý AI Đông Hải">
+                        <div class="ai-admin-tabs" role="group" aria-label="Chọn phần trợ lý AI">
+                            <button id="aiChatViewBtn" type="button" class="secondary-action" aria-pressed="true" aria-controls="aiChatView">Trò chuyện</button>
+                            <button id="aiConfigViewBtn" type="button" class="secondary-action" aria-pressed="false" aria-controls="aiConfigView">Kết nối Qwen</button>
                         </div>
 
-                        <div class="ai-workspace-grid">
-                            <section class="panel ai-chat-panel" aria-label="Hội thoại phân tích">
-                                <div class="panel-header">
-                                    <div>
-                                        <h3>trợ lí AI donghai</h3>
-                                        <p class="reporting-caption">Hội thoại đa lượt dựa trên số liệu SQL thực tế</p>
+                        <div id="aiChatView">
+                            <div class="ai-chip-bar" id="aiSliceChips" role="group" aria-label="Câu hỏi gợi ý">
+                                <button type="button" class="ai-chip" data-ai-slice="overview" data-ai-prompt="7 ngày qua nhà hàng hoạt động thế nào?">Tổng quan 7 ngày</button>
+                                <button type="button" class="ai-chip" data-ai-slice="revenue" data-ai-prompt="Tuần này doanh thu ra sao? Giờ nào đông khách nhất?">Doanh thu và giờ cao điểm</button>
+                                <button type="button" class="ai-chip" data-ai-slice="menu" data-ai-prompt="Món nào bán chạy tuần này và lời bao nhiêu?">Món bán chạy và lợi nhuận</button>
+                                <button type="button" class="ai-chip" data-ai-slice="inventory" data-ai-prompt="Ba ngày tới có nguyên liệu nào có thể hết không?">Nguyên liệu sắp hết</button>
+                                <button type="button" class="ai-chip" data-ai-slice="kitchen" data-ai-prompt="Bếp ra món mất bao lâu và vì sao có món bị hủy?">Tốc độ ra món và hủy món</button>
+                                <button type="button" class="ai-chip" data-ai-slice="tables_promos" data-ai-prompt="Khách đặt bàn tuần này thế nào? Khuyến mãi nào được dùng nhiều?">Đặt bàn và khuyến mãi</button>
+                            </div>
+                            <div class="ai-workspace-grid">
+                                <section class="panel ai-admin-chat" aria-labelledby="aiReportTitle">
+                                    <div class="panel-header">
+                                        <h3 id="aiReportTitle">Trợ lý AI Đông Hải</h3>
+                                        <button class="secondary-action" type="button" id="aiClearChatBtn">Tải lại hội thoại</button>
                                     </div>
-                                    <button class="secondary-action" type="button" id="aiClearChatBtn">Tải lại hội thoại</button>
-                                </div>
-                                <div id="aiAdminChatList" class="ai-chat-stream" aria-live="polite"></div>
-                                <div id="aiFollowUpBar" class="ai-chip-bar" hidden style="margin-bottom:0;"></div>
-                                <form id="aiAdminForm" class="ai-compose-form">
-                                    <input id="aiAdminPromptInput" type="text" maxlength="1000" placeholder="Hỏi bất kỳ về doanh thu, hôm qua, top món lãi cao, tồn kho, bếp..." autocomplete="off">
-                                    <button class="primary-action" type="submit" id="aiAdminSendBtn">Gửi phân tích</button>
-                                </form>
-                            </section>
-
-                            <div class="ai-evidence-stack">
-                                <div class="management-summary report-metrics" id="aiAdminMetrics" aria-label="Chỉ số kiểm chứng AI" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));"></div>
-                                <div id="aiAdminTables" class="ai-evidence-stack"></div>
+                                    <div id="aiReportConversationPicker"></div>
+                                    <div id="aiAdminChatList" class="ai-chat-stream" role="log" tabindex="0" aria-label="Nội dung hội thoại" aria-live="polite"></div>
+                                    <div id="aiFollowUpBar" class="ai-chip-bar" role="group" aria-label="Câu hỏi tiếp theo" hidden></div>
+                                    <form id="aiAdminForm" class="ai-compose-form">
+                                        <input id="aiAdminPromptInput" type="text" aria-label="Tin nhắn cho trợ lý AI" maxlength="1000" placeholder="Bạn muốn hỏi gì?" autocomplete="off">
+                                        <button class="primary-action" type="submit" id="aiAdminSendBtn">Gửi</button>
+                                    </form>
+                                    <p id="aiAdminSendStatus" class="ai-inline-status" role="status" hidden></p>
+                                </section>
+                                <aside class="ai-evidence-stack ai-admin-evidence" aria-labelledby="aiEvidenceTitle">
+                                    <h3 id="aiEvidenceTitle">Số liệu đối chiếu</h3>
+                                    <div class="management-summary report-metrics" id="aiAdminMetrics" aria-label="Chỉ số dùng để phân tích" hidden></div>
+                                    <div id="aiAdminTables" class="ai-evidence-stack" hidden></div>
+                                    <p id="aiEvidenceEmpty" class="panel reporting-caption">Các chỉ số và bảng số liệu sẽ hiện ở đây khi có kết quả phân tích.</p>
+                                </aside>
                             </div>
                         </div>
+
+                        <section id="aiConfigView" class="panel" aria-labelledby="aiConfigTitle" hidden>
+                            <div class="panel-header ai-admin-config-header">
+                                <h3 id="aiConfigTitle">Kết nối Qwen</h3>
+                                <span id="aiConnectionBadge" class="ai-status-pill" role="status">Chưa kiểm tra</span>
+                            </div>
+                            <div class="ai-config-grid">
+                                <label class="ai-config-field">
+                                    <span>Địa chỉ ngrok</span>
+                                    <input id="aiBaseUrlInput" type="url" placeholder="https://xxxx.ngrok-free.app" autocomplete="off">
+                                </label>
+                                <label class="ai-config-field">
+                                    <span>Mô hình Qwen</span>
+                                    <input id="aiModelInput" type="text" list="aiModelList" placeholder="Qwen/Qwen2.5-7B-Instruct" autocomplete="off">
+                                    <datalist id="aiModelList"></datalist>
+                                </label>
+                                <label class="ai-config-field">
+                                    <span>Khóa API (tùy chọn)</span>
+                                    <input id="aiApiKeyInput" type="password" autocomplete="new-password">
+                                </label>
+                            </div>
+                            <div class="ai-config-actions ai-admin-config-actions">
+                                <button class="secondary-action" type="button" id="aiPingBtn">Kiểm tra kết nối</button>
+                                <button class="primary-action" type="button" id="aiSaveConfigBtn">Lưu cấu hình</button>
+                            </div>
+                            <p id="aiConfigMessage" class="ai-inline-status" role="status" hidden></p>
+                        </section>
                     </section>
                 </section>
             </main>
         </div>
     </div>
-    <script src="../js/common/auth.js?v=20261201-ten3"></script><script src="../js/common/api.js?v=20261201-ten3"></script><script src="../js/common/navigation.js?v=20261201-ten3"></script>
-    <script src="../js/common/reporting-session.js?v=20261201-ten3"></script><script src="../js/common/ai-conversations.js?v=20261201-ten3"></script><script src="../js/pages/reports-ai.js?v=20261201-ten3"></script><script src="../js/pages/reports.js?v=20261201-ten3"></script>
+    <script src="../js/common/auth.js?v=20261201-ten3"></script>
+    <script src="../js/common/api.js?v=20261201-ten3"></script>
+    <script src="../js/common/navigation.js?v=20261204-qr-entry1"></script>
+    <script src="../js/common/reporting-session.js?v=20261201-ten3"></script>
+    <script src="../js/common/ai-conversations.js?v=20261201-ten3"></script>
+    <script src="../js/pages/reports-ai.js?v=admin-chat2"></script>
+    <script src="../js/pages/reports.js?v=admin-chat1"></script>
 </body>
+
 </html>

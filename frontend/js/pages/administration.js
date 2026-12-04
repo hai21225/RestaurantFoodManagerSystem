@@ -78,7 +78,10 @@
             if (module === "toppings" && !inactive) actions += `<button class="secondary-action" type="button" data-action="availability" data-id="${n}">${x.isAvailable ? "Báo tạm hết" : "Bật bán"}</button>`;
             if (module === "sizes" && !inactive && !x.isDefault) actions += `<button class="secondary-action" type="button" data-action="default" data-id="${n}">Đặt mặc định</button>`;
             if (module === "promotions") actions += `<button class="secondary-action" type="button" data-targets="${n}">Chọn phạm vi</button>`;
-            if (module === "tables") actions += `<button class="secondary-action" type="button" data-regen-qr="${n}">Tạo lại QR</button>`;
+            if (module === "tables") {
+                if (x.qrToken && !inactive && x.status !== "Maintenance") actions += `<button class="primary-action" type="button" data-view-qr="${n}">Xem QR bàn</button>`;
+                actions += `<button class="secondary-action" type="button" data-regen-qr="${n}">Đổi mã bàn</button>`;
+            }
             return `<article class="admin-record admin-data-row" data-admin-module="${module}"><div class="admin-record-heading"><span class="admin-row-mark" aria-hidden="true">${esc(String(x[d.name] || d.title).trim().slice(0, 1).toLocaleUpperCase("vi"))}</span><div><h3>${esc(x[d.name] || d.title)}</h3>${d.singleton ? "" : `<span class="admin-row-status${inactive ? " is-inactive" : ""}">#${n} · ${inactive ? "Ngừng dùng" : "Đang dùng"}</span>`}</div></div><div class="admin-record-detail">${details(x)}</div><div class="admin-actions">${actions}</div></article>`;
         }).join("") : '<p class="empty-state">Không có mục phù hợp. Thử đổi bộ lọc hoặc thêm mới.</p>';
         $("adminPager").hidden = !session.isPaged();
@@ -154,14 +157,23 @@
     $("adminAdd").addEventListener("click", () => openEditor(session.definition.singleton ? session.items[0] : null));
     $("adminRows").addEventListener("click", async (e) => {
         const b = e.target.closest("button"); if (!b || locked()) return;
-        const n = Number(b.dataset.edit ?? b.dataset.id ?? b.dataset.targets ?? b.dataset.copyQr ?? b.dataset.regenQr), item = session.items.find((x) => x[session.definition.id] === n); if (!item) return;
+        const n = Number(b.dataset.edit ?? b.dataset.id ?? b.dataset.targets ?? b.dataset.copyQr ?? b.dataset.regenQr ?? b.dataset.viewQr), item = session.items.find((x) => x[session.definition.id] === n); if (!item) return;
+        if (b.dataset.viewQr != null) {
+            try { window.restaurantTableQr.open(item); }
+            catch (error) { message(error.message, true); }
+            return;
+        }
         if (b.dataset.copyQr != null) {
-            const link = new URL(`qr-order.html?qrToken=${encodeURIComponent(item.qrToken)}`, location.href).href;
-            if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(() => message(`Đã sao chép link QR bàn ${item.tableNumber}.`), () => message(`Link QR: ${link}`));
-            else message(`Link QR: ${link}`);
+            try {
+                const link = window.restaurantTableQr.buildLink(item);
+                if (window.restaurantTableQr.localOnly(link)) { window.restaurantTableQr.open(item); return; }
+                if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(() => message(`Đã sao chép link QR bàn ${item.tableNumber}.`), () => message(`Link QR: ${link}`));
+                else message(`Link QR: ${link}`);
+            } catch (error) { message(error.message, true); }
             return;
         }
         if (b.dataset.regenQr != null) {
+            if (!window.confirm(`Đổi mã bàn ${item.tableNumber}? Các mã QR đã in cho bàn này sẽ không dùng được nữa.`)) return;
             run(async () => { await api.post(`/restaurant-tables/${n}/qr-token`, {}); await session.refresh(); }, `Đã tạo lại mã QR cho bàn ${item.tableNumber}.`);
             return;
         }

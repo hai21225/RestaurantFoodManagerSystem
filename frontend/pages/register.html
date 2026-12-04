@@ -1,19 +1,21 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Đăng ký khách hàng - Restaurant Food Manager</title>
+    <title>Đăng ký khách hàng - DongHai</title>
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
-    <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
+    <link rel="stylesheet" href="../css/components.css?v=donghai1">
     <link rel="stylesheet" href="../css/pages/login.css">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
     <link rel="stylesheet" href="../css/pages/auth-sahara.css?v=20261201-ui1">
     <script src="../js/common/auth.js?v=20261201-ten3" defer></script>
     <script src="../js/common/api.js?v=20261201-ten3" defer></script>
     <script src="../js/common/dialogs.js?v=20261201-ten3" defer></script>
     <script src="../js/pages/register.js?v=20261201-ten3" defer></script>
 </head>
+
 <body class="login-page service-workspace service-workspace--auth">
     <header class="login-topbar">
         <div class="login-brand" aria-label="Đông Hải - Hệ thống quản lý nhà hàng">
@@ -37,47 +39,33 @@
 
                         <div class="login-field">
                             <label for="regFullName">Họ và tên</label>
-                            <input id="regFullName" name="fullName" type="text" autocomplete="name"
-                                maxlength="150" placeholder="Ví dụ: Nguyễn Văn A" required
-                                aria-describedby="fullNameError" aria-invalid="false">
+                            <input id="regFullName" name="fullName" type="text" autocomplete="name" maxlength="150" placeholder="Ví dụ: Nguyễn Văn A" required aria-describedby="fullNameError" aria-invalid="false">
                             <p id="fullNameError" class="login-field-error"></p>
                         </div>
 
                         <div class="login-field">
                             <label for="regUserName">Tên đăng nhập</label>
-                            <input id="regUserName" name="userName" type="text" autocomplete="username"
-                                autocapitalize="none" spellcheck="false" maxlength="64"
-                                placeholder="Không chứa khoảng trắng" required
-                                aria-describedby="userNameError" aria-invalid="false">
+                            <input id="regUserName" name="userName" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" placeholder="Không chứa khoảng trắng" required aria-describedby="userNameError" aria-invalid="false">
                             <p id="userNameError" class="login-field-error"></p>
                         </div>
 
                         <div class="login-field">
                             <label for="regEmail">Email</label>
-                            <input id="regEmail" name="email" type="email" autocomplete="email"
-                                autocapitalize="none" spellcheck="false" maxlength="128"
-                                placeholder="email@example.com" required
-                                aria-describedby="emailError" aria-invalid="false">
+                            <input id="regEmail" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="128" placeholder="email@example.com" required aria-describedby="emailError" aria-invalid="false">
                             <p id="emailError" class="login-field-error"></p>
                         </div>
 
                         <div class="login-field">
                             <label for="regPhone">Số điện thoại</label>
-                            <input id="regPhone" name="phone" type="tel" autocomplete="tel"
-                                maxlength="20" placeholder="Ví dụ: 0901234567" required
-                                aria-describedby="phoneError" aria-invalid="false">
+                            <input id="regPhone" name="phone" type="tel" autocomplete="tel" maxlength="20" placeholder="Ví dụ: 0901234567" required aria-describedby="phoneError" aria-invalid="false">
                             <p id="phoneError" class="login-field-error"></p>
                         </div>
 
                         <div class="login-field">
                             <label for="regPassword">Mật khẩu</label>
                             <div class="login-password-field">
-                                <input id="regPassword" name="password" type="password" autocomplete="new-password"
-                                    maxlength="128" placeholder="Tối thiểu 6 ký tự" required
-                                    aria-describedby="passwordError" aria-invalid="false">
-                                <button id="toggleRegPassword" class="login-password-toggle" type="button"
-                                    aria-label="Hiện mật khẩu" aria-controls="regPassword"
-                                    aria-pressed="false" title="Hiện mật khẩu">
+                                <input id="regPassword" name="password" type="password" autocomplete="new-password" maxlength="128" placeholder="Tối thiểu 6 ký tự" required aria-describedby="passwordError" aria-invalid="false">
+                                <button id="toggleRegPassword" class="login-password-toggle" type="button" aria-label="Hiện mật khẩu" aria-controls="regPassword" aria-pressed="false" title="Hiện mật khẩu">
                                     <svg class="login-eye" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
                                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -99,9 +87,7 @@
 
                         <div class="login-field">
                             <label for="regConfirmPassword">Xác nhận mật khẩu</label>
-                            <input id="regConfirmPassword" name="confirmPassword" type="password" autocomplete="new-password"
-                                maxlength="128" placeholder="Nhập lại mật khẩu" required
-                                aria-describedby="confirmPasswordError" aria-invalid="false">
+                            <input id="regConfirmPassword" name="confirmPassword" type="password" autocomplete="new-password" maxlength="128" placeholder="Nhập lại mật khẩu" required aria-describedby="confirmPasswordError" aria-invalid="false">
                             <p id="confirmPasswordError" class="login-field-error"></p>
                         </div>
 
@@ -127,8 +113,9 @@
     </main>
 
     <footer class="login-footer">
-        <span>Restaurant Food Manager</span>
+        <span>DongHai</span>
         <span>Cổng khách hàng</span>
     </footer>
 </body>
+
 </html>

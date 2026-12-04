@@ -248,13 +248,7 @@ public sealed partial class OrderService
         _lifecycle.RecordOrderCreated(order, createdBy, "Order created");
 
         // Create the kitchen ticket only after every order item has been persisted.
-        var kitchenOrder = new KitchenOrder
-        {
-            OrderId = order.OrderId,
-            Status = "Pending",
-            SentAt = DateTime.UtcNow,
-            Priority = 0
-        };
+        var kitchenOrder = NewKitchenSubmission(order.OrderId, createdBy, DateTime.UtcNow, KitchenSubmissionKinds.OrderSubmission);
         _db.KitchenOrders.Add(kitchenOrder);
         await _db.SaveChangesAsync(ct);
 
@@ -343,13 +337,7 @@ public sealed partial class OrderService
             _db, request.ChangedBy, _logger, nameof(request.ChangedBy), ct, order.CreatedBy);
         var now = DateTime.UtcNow;
 
-        var kitchenOrder = new KitchenOrder
-        {
-            OrderId = order.OrderId,
-            Status = KitchenStatuses.Pending,
-            SentAt = now,
-            Priority = 0
-        };
+        var kitchenOrder = NewKitchenSubmission(order.OrderId, changedBy, now, KitchenSubmissionKinds.OrderSubmission);
         _db.KitchenOrders.Add(kitchenOrder);
         await _db.SaveChangesAsync(ct);
 
@@ -403,12 +391,13 @@ public sealed partial class OrderService
     /// **một** lần. Không có header thì hành vi cũ (không chống trùng).
     /// </para>
     /// </summary>
-    public Task<OrderDetailResponse?> AddItemsIdempotentAsync(
+    public async Task<OrderDetailResponse?> AddItemsIdempotentAsync(
         int orderId,
         AddOrderItemsRequest request,
         string? idempotencyKey,
-        CancellationToken ct) =>
-        _idempotency.RunIfKeyedAsync(
+        CancellationToken ct)
+    {
+        var result = await _idempotency.RunIfKeyedAsync(
             idempotencyKey,
             _currentUser.UserId ?? request.ChangedBy,
             $"orders/{orderId}/items",
@@ -416,17 +405,20 @@ public sealed partial class OrderService
             request,
             async token => await AddItemsAsync(orderId, request, token) ? await GetAsync(orderId, token) : null,
             ct);
+        return await ProtectSubmissionVisibilityAsync(orderId, result, ct);
+    }
 
     /// <summary>
     /// Đổi số lượng món, hỗ trợ header <c>Idempotency-Key</c> (Đợt 2 / A5).
     /// </summary>
-    public Task<OrderDetailResponse?> AdjustItemQuantityIdempotentAsync(
+    public async Task<OrderDetailResponse?> AdjustItemQuantityIdempotentAsync(
         int orderId,
         int itemId,
         AdjustOrderItemQuantityRequest request,
         string? idempotencyKey,
-        CancellationToken ct) =>
-        _idempotency.RunIfKeyedAsync(
+        CancellationToken ct)
+    {
+        var result = await _idempotency.RunIfKeyedAsync(
             idempotencyKey,
             _currentUser.UserId ?? request.ChangedBy,
             $"orders/{orderId}/items/{itemId}/quantity",
@@ -434,6 +426,8 @@ public sealed partial class OrderService
             request,
             async token => await AdjustItemQuantityAsync(orderId, itemId, request, token) ? await GetAsync(orderId, token) : null,
             ct);
+        return await ProtectSubmissionVisibilityAsync(orderId, result, ct);
+    }
 
     public async Task<bool> AdjustItemQuantityAsync(
         int orderId,
@@ -649,13 +643,7 @@ public sealed partial class OrderService
                 var targetTicket = reuseTicket;
                 if (targetTicket is null)
                 {
-                    targetTicket = new KitchenOrder
-                    {
-                        OrderId = order.OrderId,
-                        Status = KitchenStatuses.Pending,
-                        SentAt = now,
-                        Priority = 0
-                    };
+                    targetTicket = NewKitchenSubmission(order.OrderId, changedBy, now, KitchenSubmissionKinds.QuantityIncrease);
                     _db.KitchenOrders.Add(targetTicket);
                     await _db.SaveChangesAsync(ct);
                     quantityNote = "Quantity increased (new kitchen round)";
