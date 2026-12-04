@@ -35,6 +35,28 @@ public sealed class OrderDetailResponse
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public List<OrderItemDetailResponse> Items { get; set; } = [];
+
+    /// <summary>Truy vết nội bộ; không trả thuộc tính này cho khách đọc đơn của mình.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<KitchenSubmissionResponse>? KitchenSubmissions { get; set; }
+
+    internal OrderDetailResponse WithoutKitchenSubmissions()
+    {
+        var copy = (OrderDetailResponse)MemberwiseClone();
+        copy.KitchenSubmissions = null;
+        return copy;
+    }
+}
+
+public sealed class KitchenSubmissionResponse
+{
+    public int KitchenOrderId { get; set; }
+    public DateTime SentAt { get; set; }
+    public int? SubmittedByUserId { get; set; }
+    public string? SubmittedByType { get; set; }
+    public string? SubmittedByName { get; set; }
+    public string? SubmissionKind { get; set; }
+    public List<int> OrderItemIds { get; set; } = [];
 }
 
 /// <summary>

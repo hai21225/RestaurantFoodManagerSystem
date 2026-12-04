@@ -626,15 +626,32 @@ namespace RestaurantFoodManagerSystem.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("SubmissionKind")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("SubmittedByType")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<int?>("SubmittedByUserId")
+                        .HasColumnType("int");
+
                     b.HasKey("KitchenOrderId");
 
                     b.HasIndex("OrderId");
 
                     b.HasIndex("Status");
 
+                    b.HasIndex("SubmittedByUserId");
+
                     b.ToTable("kitchen_orders", null, t =>
                         {
                             t.HasCheckConstraint("CK_kitchen_orders_Status", "[Status] IN ('Pending','Accepted','Preparing','Ready','Completed','Cancelled')");
+
+                            t.HasCheckConstraint("CK_kitchen_orders_SubmissionKind", "[SubmissionKind] IS NULL OR [SubmissionKind] IN ('OrderSubmission','QuantityIncrease')");
+
+                            t.HasCheckConstraint("CK_kitchen_orders_SubmittedByType", "[SubmittedByType] IS NULL OR [SubmittedByType] IN ('Customer','Staff')");
                         });
                 });
 
@@ -1787,6 +1804,11 @@ namespace RestaurantFoodManagerSystem.Migrations
                         .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Users", null)
+                        .WithMany()
+                        .HasForeignKey("SubmittedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("KitchenOrderItem", b =>

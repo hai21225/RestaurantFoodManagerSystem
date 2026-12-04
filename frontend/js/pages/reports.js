@@ -62,7 +62,9 @@
         $("tabRevenuePanel").hidden = activeTab !== "revenue";
         $("tabTopDishesPanel").hidden = activeTab !== "top-dishes";
         $("tabProfitabilityPanel").hidden = activeTab !== "profitability";
-        if ($("tabAiAssistantPanel")) $("tabAiAssistantPanel").hidden = activeTab !== "ai-assistant";
+        const aiActive = activeTab === "ai-assistant";
+        if ($("tabAiAssistantPanel")) $("tabAiAssistantPanel").hidden = !aiActive;
+        for (const id of ["reportFilters", "reportTimezone", "reportFilterHint"]) $(id).hidden = aiActive;
     }
     function renderTopDishes() {
         const items = session.topDishes;

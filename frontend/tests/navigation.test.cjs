@@ -98,7 +98,7 @@ for (const [role, expected] of [
     ['Chef',['Bếp','Tài khoản']],
     ['Cashier',['Đặt bàn','Thanh toán','Tài khoản']],
     ['WarehouseManager',['Món ăn','Kho hàng','Nguyên liệu / Công thức','Nhập hàng','Tài khoản','Danh mục / Topping']],
-    ['Customer',['Đặt bàn','Gọi món QR','Thực đơn','Tài khoản']]
+    ['Customer',['Đặt bàn','Thực đơn','Tài khoản']]
 ]) {
     test(`${role}: navigation nạp trước API vẫn hiện đủ mục đúng quyền sau /users/me`, async () => {
         assert.deepEqual(await openPage(role, false, { screen: role === 'Customer' ? 'reservations' : undefined }), expected);

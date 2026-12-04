@@ -3,19 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gọi món QR - Restaurant Food Manager</title>
+    <title>Gọi món tại bàn - DongHai</title>
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
-    <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
-    <link rel="stylesheet" href="../css/pages/v2-customer.css?v=20261201-ui1">
-    <link rel="stylesheet" href="../css/pages/ai-assistant.css?v=20261130-menu16">
+    <link rel="stylesheet" href="../css/components.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/v2-customer.css?v=customer-layout1">
+    <link rel="stylesheet" href="../css/pages/ai-assistant.css?v=donghai1">
     <script src="../js/common/auth.js?v=20261201-ten3" defer></script>
     <script src="../js/common/api.js?v=20261201-ten3" defer></script>
-    <script src="../js/common/navigation.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/navigation.js?v=20261204-qr-entry1" defer></script>
+    <script src="../js/common/customer-navigation.js?v=20261204-logo1" defer></script>
     <script src="../js/common/realtime.js?v=20261201-ten3" defer></script>
-    <script src="../js/pages/qr-order.js?v=20261201-ten3" defer></script>
-    <script src="../js/common/ai-conversations.js?v=20261201-ten3" defer></script><script src="../js/common/ai-menu-drawer.js?v=20261201-ten3" defer></script>
+    <script src="../js/pages/qr-order.js?v=20261204-qr-entry1" defer></script>
+    <script src="../js/common/ai-conversations.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/ai-floating-chat.js?v=floating-chat2" defer></script><script src="../js/common/ai-menu-drawer.js?v=20261204-qr-entry1" defer></script>
 </head>
 <body class="service-workspace service-workspace--qr-order">
     <div class="app-shell">
@@ -42,7 +44,7 @@
             <header class="topbar">
                 <div>
                     <p class="eyebrow">Khách hàng tự gọi món</p>
-                    <h1>Gọi món QR</h1>
+                    <h1>Gọi món tại bàn</h1>
                 </div>
                 <div class="operator">
                     <span class="operator-role">Khách hàng</span>
@@ -53,24 +55,6 @@
             <main class="content">
                 <p id="qrNotice" class="v2-notice" role="status" hidden></p>
 
-                <!-- Gate when qrToken is missing -->
-                <section id="qrGatePanel" class="panel v2-qr-gate" aria-labelledby="qrGateTitle">
-                    <p class="eyebrow">Chưa có mã QR bàn</p>
-                    <h2 id="qrGateTitle">Vui lòng quét mã QR đặt tại bàn để gọi món</h2>
-                    <p>Hoặc nhập mã bàn và mã QR được in trên bàn để bắt đầu gọi món.</p>
-                    <form id="qrManualForm" class="v2-card-list" novalidate>
-                        <div class="v2-field">
-                            <label for="manualTableSelect">Chọn bàn</label>
-                            <select id="manualTableSelect" required></select>
-                        </div>
-                        <div class="v2-field">
-                            <label for="manualQrInput">Mã QR bàn</label>
-                            <input id="manualQrInput" type="text" maxlength="100" placeholder="Nhập mã QR tại bàn" required>
-                        </div>
-                        <button class="primary-action" type="submit">Xác nhận mã QR</button>
-                    </form>
-                </section>
-
                 <!-- Ordering workspace when qrToken is present -->
                 <section id="qrWorkspace" hidden>
                     <div class="panel" style="margin-bottom: 16px;">
@@ -78,31 +62,34 @@
                             <div>
                                 <p class="eyebrow">Phiên gọi món tại bàn</p>
                                 <h2 id="qrTableTitle">Bàn đang chọn</h2>
-                                <span class="v2-promo-meta" id="qrTokenDisplay"></span>
                             </div>
                             <div class="v2-actions-row">
-                                <select id="qrTableSelect" class="v2-search-input" style="min-width:180px;" aria-label="Chọn bàn" hidden></select>
-                                <button id="changeQrBtn" class="secondary-action" type="button">Đổi mã QR</button>
                                 <button id="refreshMyOrdersBtn" class="secondary-action" type="button">Làm mới đơn</button>
                             </div>
                         </div>
                     </div>
 
                     <div class="v2-section-grid">
-                        <section class="panel" aria-labelledby="qrMenuHeading">
-                            <div class="panel-header">
-                                <div>
-                                    <h2 id="qrMenuHeading">Thực đơn</h2>
-                                    <span id="qrFoodCount">0 món</span>
-                                </div>
-                                <div class="v2-actions-row">
-                                    <input id="qrSearchInput" class="v2-search-input" type="search"
-                                        placeholder="Tìm món (VD: bo, bll)" autocomplete="off" aria-label="Tìm món">
-                                    <button class="ai-trigger-btn" type="button" id="openQrAiMenuBtn" data-open-ai-menu>Gợi ý món AI</button>
-                                </div>
+                        <section class="panel customer-menu-panel" aria-labelledby="qrMenuHeading">
+                            <h2 id="qrMenuHeading">Thực đơn</h2>
+                            <div class="customer-menu-toolbar">
+                                <input id="qrSearchInput" class="v2-search-input" type="search"
+                                    placeholder="Tìm món" autocomplete="off" aria-label="Tìm món ăn">
+                                <button class="ai-trigger-btn" type="button" id="openQrAiMenuBtn" data-open-ai-menu aria-label="Gợi ý món bằng AI">Gợi ý AI</button>
                             </div>
-                            <div id="qrCategoryTabs" class="v2-pill-list" role="tablist"></div>
-                            <nav class="list-pagination" aria-label="Phân trang thực đơn"><button id="menuPrev" class="secondary-action" type="button">Trang trước</button><span id="menuPage" role="status"></span><button id="menuNext" class="secondary-action" type="button">Trang sau</button></nav><div id="qrFoodGrid" class="v2-menu-grid data-list-container" tabindex="0" role="region" aria-label="Danh sách món QR"></div>
+                            <div class="customer-menu-filters">
+                                <div class="v2-field">
+                                    <label for="qrMenuCategory">Danh mục</label>
+                                    <select id="qrMenuCategory"><option value="all">Tất cả danh mục</option></select>
+                                </div>
+                                <span id="qrFoodCount" role="status">Đang tải…</span>
+                            </div>
+                            <div id="qrFoodGrid" class="v2-menu-grid" tabindex="-1" role="region" aria-label="Danh sách món QR"></div>
+                            <nav id="menuPager" class="list-pagination customer-menu-pager" aria-label="Phân trang thực đơn" hidden>
+                                <button id="menuPrev" class="secondary-action" type="button">Trang trước</button>
+                                <span id="menuPage" role="status"></span>
+                                <button id="menuNext" class="secondary-action" type="button">Trang sau</button>
+                            </nav>
                         </section>
 
                         <aside class="v2-card-list">

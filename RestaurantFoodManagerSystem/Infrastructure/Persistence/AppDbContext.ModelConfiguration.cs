@@ -262,6 +262,10 @@ namespace RestaurantFoodManagerSystem.Infrastructure.Persistence
             {
                 entity.ToTable("kitchen_orders", table =>
                 {
+                    table.HasCheckConstraint("CK_kitchen_orders_SubmittedByType",
+                        "[SubmittedByType] IS NULL OR [SubmittedByType] IN ('Customer','Staff')");
+                    table.HasCheckConstraint("CK_kitchen_orders_SubmissionKind",
+                        "[SubmissionKind] IS NULL OR [SubmissionKind] IN ('OrderSubmission','QuantityIncrease')");
                     if (isSqlServer)
                     {
                         table.HasCheckConstraint(
@@ -274,6 +278,9 @@ namespace RestaurantFoodManagerSystem.Infrastructure.Persistence
                 entity.Property(x => x.Status).IsRequired().HasMaxLength(50);
                 entity.Property(x => x.SentAt).IsRequired();
                 entity.Property(x => x.Priority).IsRequired();
+                entity.Property(x => x.SubmittedByType).HasMaxLength(16);
+                entity.Property(x => x.SubmissionKind).HasMaxLength(32);
+                entity.HasOne<Users>().WithMany().HasForeignKey(x => x.SubmittedByUserId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
                 entity.HasIndex(x => x.OrderId);
                 entity.HasIndex(x => x.Status);

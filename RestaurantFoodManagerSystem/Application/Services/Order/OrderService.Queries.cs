@@ -51,6 +51,32 @@ public sealed partial class OrderService
             }
         }
 
+        List<KitchenSubmissionResponse>? submissions = null;
+        if (CanReadKitchenSubmissions())
+        {
+            submissions = await (from ticket in _db.KitchenOrders.AsNoTracking()
+                                 join user in _db.Users.AsNoTracking() on ticket.SubmittedByUserId equals (int?)user.Id into senders
+                                 from sender in senders.DefaultIfEmpty()
+                                 where ticket.OrderId == id
+                                 orderby ticket.SentAt, ticket.KitchenOrderId
+                                 select new KitchenSubmissionResponse
+                                 {
+                                     KitchenOrderId = ticket.KitchenOrderId,
+                                     SentAt = ticket.SentAt,
+                                     SubmittedByUserId = ticket.SubmittedByUserId,
+                                     SubmittedByType = ticket.SubmittedByType,
+                                     SubmittedByName = sender.UserFullName,
+                                     SubmissionKind = ticket.SubmissionKind
+                                 }).ToListAsync(ct);
+            var ticketIds = submissions.Select(x => x.KitchenOrderId).ToList();
+            var links = await _db.KitchenOrderItems.AsNoTracking()
+                .Where(x => ticketIds.Contains(x.KitchenOrderId))
+                .Select(x => new { x.KitchenOrderId, x.OrderItemId }).ToListAsync(ct);
+            var byTicket = links.GroupBy(x => x.KitchenOrderId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.OrderItemId).Distinct().OrderBy(x => x).ToList());
+            foreach (var submission in submissions) submission.OrderItemIds = byTicket.GetValueOrDefault(submission.KitchenOrderId) ?? [];
+        }
+
         return new OrderDetailResponse
         {
             OrderId = order.OrderId,
@@ -68,7 +94,8 @@ public sealed partial class OrderService
             CreatedBy = order.CreatedBy,
             CreatedAt = order.CreatedAt,
             UpdatedAt = order.UpdatedAt,
-            Items = items
+            Items = items,
+            KitchenSubmissions = submissions
         };
     }
 
@@ -335,6 +362,36 @@ public sealed partial class OrderService
                 CreatedAt = h.CreatedAt
             }).ToListAsync(ct);
     }
+
+    private bool CanReadKitchenSubmissions() => _currentUser.Roles.Any(role =>
+        string.Equals(role, AuthPolicies.Roles.Admin, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, AuthPolicies.Roles.Waiter, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, AuthPolicies.Roles.Cashier, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(role, AuthPolicies.Roles.Chef, StringComparison.OrdinalIgnoreCase));
+
+    private async Task<OrderDetailResponse?> ProtectSubmissionVisibilityAsync(int orderId, OrderDetailResponse? result, CancellationToken ct)
+    {
+        // Cache Idempotency-Key có thể được tạo trước khi tài khoản đổi vai trò.
+        if (result is not null && IsCustomerOnlyCaller() && !await _db.Orders.AsNoTracking()
+                .AnyAsync(o => o.OrderId == orderId && o.CustomerUserId == _currentUser.UserId, ct))
+            throw new UnauthorizedAccessException("You do not have access to this order");
+        return !CanReadKitchenSubmissions() && result?.KitchenSubmissions is not null ? result.WithoutKitchenSubmissions() : result;
+    }
+
+    private KitchenOrder NewKitchenSubmission(int orderId, int actorId, DateTime sentAt, string kind) => new()
+    {
+        OrderId = orderId,
+        Status = KitchenStatuses.Pending,
+        SentAt = sentAt,
+        Priority = 0,
+        SubmittedByUserId = _currentUser.UserId.HasValue ? actorId : null,
+        SubmittedByType = !_currentUser.UserId.HasValue ? null
+            : IsCustomerOnlyCaller() ? OrderSubmitterTypes.Customer
+            : _currentUser.Roles.Any(role => string.Equals(role, AuthPolicies.Roles.Admin, StringComparison.OrdinalIgnoreCase)
+                                            || string.Equals(role, AuthPolicies.Roles.Waiter, StringComparison.OrdinalIgnoreCase))
+                ? OrderSubmitterTypes.Staff : null,
+        SubmissionKind = kind
+    };
 
     private bool IsCustomerOnlyCaller() =>
         _currentUser.Roles.Contains(AuthPolicies.Roles.Customer, StringComparer.OrdinalIgnoreCase)

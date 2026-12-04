@@ -21,7 +21,7 @@
     function filtered() {
         if (!session.hasAccess()) return [];
         return session.paged ? session.tickets : session.tickets.filter((ticket) => (view.priority === "all" || (view.priority === "high" ? ticket.priority > 0 : ticket.priority === 0))
-            && [ticket.tableNumber, ticket.waiterName, ...ticket.items.map((item) => item.foodName)].join(" ").toLocaleLowerCase("vi-VN").includes(view.search))
+            && [ticket.tableNumber, window.restaurantOrderSubmitters.identity(ticket).name, ...ticket.items.map((item) => item.foodName)].join(" ").toLocaleLowerCase("vi-VN").includes(view.search))
             .sort((a, b) => timing.compareTickets(a, b, view.sort));
     }
     function laneItems(ticket, lane) {
@@ -93,7 +93,7 @@
         const cancelledCount = ticket.items.filter((item) => item.status === "Cancelled").reduce((sum, item) => sum + item.quantity, 0);
         return `<article class="kitchen-ticket" data-kitchen-ticket="${ticket.kitchenOrderId}">
             <div class="ticket-topline"><div class="ticket-identity">${position ? `<span class="queue-position" title="Thứ tự phiếu trong cột này">${position}</span>` : ""}<div class="ticket-code"><strong>Bàn ${escapeHtml(ticket.tableNumber)}</strong><span>Phiếu #${ticket.kitchenOrderId} · Đơn #${ticket.orderId}</span></div></div><span class="status priority-${ticket.priority > 0 ? "high" : "normal"}">${ticket.priority > 0 ? `Ưu tiên ${ticket.priority}` : "Thường"}</span></div>
-            <div class="ticket-meta"><span>Phục vụ: ${escapeHtml(ticket.waiterName || "Chưa có tên")}</span><span class="ticket-sent-at">Gửi phiếu lúc ${escapeHtml(dateLabel(ticket.sentAt))}</span></div>
+            <div class="ticket-meta"><span>${escapeHtml(window.restaurantOrderSubmitters.identity(ticket).text)}</span><span class="ticket-sent-at">Gửi phiếu lúc ${escapeHtml(dateLabel(ticket.sentAt))}</span></div>
             ${!orderIsClosed && items.some((item) => item.status === "Preparing") ? `<div class="ticket-timing" title="Thời gian từ lúc phiếu bắt đầu lần đầu; mỗi món có thể được nhận ở thời điểm khác nhau.">${clock(ticket.startedAt, "Phiếu đã bắt đầu")}</div>` : ""}
             ${!orderIsClosed && items.some((item) => ["Pending", "Preparing"].includes(item.status)) ? `<div class="ticket-timing ticket-sent-age" title="Tính từ giờ gửi phiếu, không phải giờ gọi riêng từng dòng được thêm vào phiếu cũ.">${clock(ticket.sentAt, "Phiếu gửi cách đây")}</div>` : ""}
             <p class="ticket-parent-status">Phiếu: ${escapeHtml(statusName(ticket.status))} · Đơn: ${escapeHtml(statusName(ticket.order.status))}</p>

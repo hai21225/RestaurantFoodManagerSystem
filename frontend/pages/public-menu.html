@@ -3,16 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Thực đơn &amp; Bàn trống - Restaurant Food Manager</title>
+    <title>Thực đơn &amp; Tình trạng bàn - DongHai</title>
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
-    <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
-    <link rel="stylesheet" href="../css/pages/v2-customer.css?v=20261201-ui1">
-    <link rel="stylesheet" href="../css/pages/ai-assistant.css?v=20261130-menu16">
+    <link rel="stylesheet" href="../css/components.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/v2-customer.css?v=customer-layout1">
+    <link rel="stylesheet" href="../css/pages/ai-assistant.css?v=donghai1">
     <script src="../js/common/auth.js?v=20261201-ten3" defer></script>
     <script src="../js/common/api.js?v=20261201-ten3" defer></script>
-    <script src="../js/pages/public-menu.js?v=20261201-ten3" defer></script>
-    <script src="../js/common/ai-conversations.js?v=20261201-ten3" defer></script><script src="../js/common/ai-menu-drawer.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/customer-navigation.js?v=20261204-logo1" defer></script>
+    <script src="../js/pages/public-menu.js?v=customer-layout1" defer></script>
+    <script src="../js/common/ai-conversations.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/ai-floating-chat.js?v=floating-chat2" defer></script><script src="../js/common/ai-menu-drawer.js?v=20261204-qr-entry1" defer></script>
 </head>
 <body class="service-workspace service-workspace--public-menu">
     <div class="v2-public-shell">
@@ -35,35 +37,34 @@
                 <div id="promoBanner" class="v2-promo-banner"></div>
             </section>
 
-            <p id="publicNotice" class="v2-notice" role="status" hidden></p>
-
-            <div class="v2-section-grid">
-                <section class="panel" aria-labelledby="menuHeading">
-                    <div class="panel-header">
-                        <div>
-                            <h1 id="menuHeading">Thực đơn nhà hàng</h1>
-                            <span id="menuCount">Đang tải…</span>
-                        </div>
-                        <div class="v2-actions-row">
-                            <input id="menuSearch" class="v2-search-input" type="search"
-                                placeholder="Tìm món (VD: bo, bll, tom me)" autocomplete="off"
-                                aria-label="Tìm món ăn">
-                            <button class="ai-trigger-btn" type="button" id="openPublicAiMenuBtn" data-open-ai-menu>Gợi ý món AI</button>
-                        </div>
+            <div class="v2-section-grid customer-public-grid">
+                <section class="panel customer-menu-panel" aria-labelledby="menuHeading">
+                    <h1 id="menuHeading">Thực đơn</h1>
+                    <div class="customer-menu-toolbar">
+                        <input id="menuSearch" class="v2-search-input" type="search"
+                            placeholder="Tìm món" autocomplete="off" aria-label="Tìm món ăn">
+                        <button class="ai-trigger-btn" type="button" id="openPublicAiMenuBtn" data-open-ai-menu aria-label="Gợi ý món bằng AI">Gợi ý AI</button>
                     </div>
-
-                    <div id="categoryTabs" class="v2-pill-list" role="tablist" aria-label="Danh mục món"></div>
-                    <nav class="list-pagination" aria-label="Phân trang thực đơn"><button id="menuPrev" class="secondary-action" type="button">Trang trước</button><span id="menuPage" role="status"></span><button id="menuNext" class="secondary-action" type="button">Trang sau</button></nav><div id="menuGrid" class="v2-menu-grid data-list-container" tabindex="0" role="region" aria-label="Danh sách món trong thực đơn"></div>
+                    <div class="customer-menu-filters">
+                        <div class="v2-field">
+                            <label for="menuCategory">Danh mục</label>
+                            <select id="menuCategory"><option value="all">Tất cả danh mục</option></select>
+                        </div>
+                        <span id="menuCount" role="status">Đang tải…</span>
+                    </div>
+                    <div id="menuGrid" class="v2-menu-grid" tabindex="-1" role="region" aria-label="Danh sách món trong thực đơn"></div>
+                    <nav id="menuPager" class="list-pagination customer-menu-pager" aria-label="Phân trang thực đơn" hidden>
+                        <button id="menuPrev" class="secondary-action" type="button">Trang trước</button>
+                        <span id="menuPage" role="status"></span>
+                        <button id="menuNext" class="secondary-action" type="button">Trang sau</button>
+                    </nav>
                 </section>
 
-                <aside class="panel" aria-labelledby="tablesHeading">
-                    <div class="panel-header">
-                        <div>
-                            <h2 id="tablesHeading">Bàn trống hiện tại</h2>
-                            <span id="tableSummaryCount">0 bàn</span>
-                        </div>
-                    </div>
-
+                <details class="panel customer-table-summary">
+                    <summary>
+                        <strong>Tình trạng bàn</strong>
+                        <span id="tableSummaryCount" role="status">Đang tải…</span>
+                    </summary>
                     <div class="v2-field">
                         <label for="areaFilter">Khu vực</label>
                         <select id="areaFilter">
@@ -71,14 +72,13 @@
                         </select>
                     </div>
 
-                    <nav class="list-pagination" aria-label="Phân trang bàn trống"><button id="publicTablePrev" class="secondary-action" type="button">Trang trước</button><span id="publicTablePage" role="status"></span><button id="publicTableNext" class="secondary-action" type="button">Trang sau</button></nav>
-                    <div id="publicTableList" class="v2-table-list data-list-container" tabindex="0" role="region" aria-label="Danh sách bàn trống"></div>
-
-                    <div class="v2-actions-row" style="margin-top: 16px;">
-                        <a class="primary-action" href="register.html" id="reserveCtaLink">Đăng ký đặt bàn</a>
-                        <a class="secondary-action" href="login.html" id="loginCtaLink">Đăng nhập</a>
-                    </div>
-                </aside>
+                    <div id="publicTableList" class="v2-table-list" role="region" aria-label="Danh sách tình trạng bàn"></div>
+                    <nav id="publicTablePager" class="list-pagination customer-menu-pager" aria-label="Phân trang danh sách bàn" hidden>
+                        <button id="publicTablePrev" class="secondary-action" type="button">Trang trước</button>
+                        <span id="publicTablePage" role="status"></span>
+                        <button id="publicTableNext" class="secondary-action" type="button">Trang sau</button>
+                    </nav>
+                </details>
             </div>
         </main>
     </div>

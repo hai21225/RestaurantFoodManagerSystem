@@ -86,7 +86,7 @@ async function page({ fail = false, withTicket = false, loading = false, ticketS
         if (route.startsWith('/management/kitchen/queue?')) {
             const q = new URLSearchParams(route.split('?')[1]);
             const rows = tickets.filter(t => (q.get('priority') !== 'high' || t.priority > 0) && (q.get('priority') !== 'normal' || t.priority === 0)
-                && [t.tableNumber,t.waiterName,...(itemsByTicket[t.kitchenOrderId] || []).map(i=>i.foodName)].join(' ').includes(q.get('search') || ''));
+                && [t.tableNumber,context.window.restaurantOrderSubmitters.identity(t).name,...(itemsByTicket[t.kitchenOrderId] || []).map(i=>i.foodName)].join(' ').includes(q.get('search') || ''));
             rows.sort((a,b)=>context.window.restaurantPreparationTiming.compareTickets(a,b,q.get('sort') || 'oldest'));
             const waiting = tickets.filter(t=>!['Paid','Cancelled'].includes(orders[t.orderId]?.status)).flatMap(t=>(itemsByTicket[t.kitchenOrderId]||[]).filter(i=>i.status==='Pending').map(i=>({t,i})));
             return {items: copy(rows), total: rows.length, pending:{count:waiting.length,quantity:waiting.reduce((n,r)=>n+r.i.quantity,0),oldest:waiting.map(r=>r.t.sentAt).sort()[0]}};
@@ -125,7 +125,7 @@ async function page({ fail = false, withTicket = false, loading = false, ticketS
     const window = { restaurantAuth: auth, restaurantApi: api, sessionStorage: storage(), addEventListener() {},
         setInterval(callback, delay) { intervalDelays.push(delay); if (delay === 15000) poll = callback; if (delay === 1000) clock = callback; return delay; }, clearInterval() {}, setTimeout, clearTimeout };
     const context = vm.createContext({ window, document, Date: FixtureDate, URLSearchParams });
-    for (const file of ['../js/common/kitchen-session.js', '../js/common/preparation-timing.js', '../js/common/kitchen-printing.js', '../js/common/kitchen-print-controller.js', '../js/pages/kitchen.js']) {
+    for (const file of ['../js/common/order-submitters.js', '../js/common/kitchen-session.js', '../js/common/preparation-timing.js', '../js/common/kitchen-printing.js', '../js/common/kitchen-print-controller.js', '../js/pages/kitchen.js']) {
         vm.runInContext(fs.readFileSync(path.join(__dirname, file), 'utf8'), context);
     }
     await settle();
@@ -142,6 +142,20 @@ async function page({ fail = false, withTicket = false, loading = false, ticketS
 function summaryValues(p) {
     return [...p.node('#kitchenSummary').innerHTML.matchAll(/<strong>(.*?)<\/strong>/g)].map(match => match[1]);
 }
+
+test('Thẻ bếp dùng nguồn từng phiếu, dữ liệu cũ hiện chưa xác định và không gọi API nhân viên', async () => {
+    const p = await page({ customTickets: [
+        { kitchenOrderId: 10, orderId: 42, tableNumber: 'B3', status: 'Pending', submittedByType: 'Customer', submittedByName: 'Khách Đông', waiterName: 'Người mở đơn khác' },
+        { kitchenOrderId: 20, orderId: 42, tableNumber: 'B3', status: 'Pending', submittedByType: 'Staff', submittedByName: 'Nhân viên An' },
+        { kitchenOrderId: 30, orderId: 42, tableNumber: 'B3', status: 'Pending', waiterName: 'Không được suy nguồn' }
+    ], customItems: Object.fromEntries([10,20,30].map((id) => [id, [{ id, orderItemId: id+1, foodName: 'Cơm', sizeName: 'Vừa', quantity: 1, status: 'Pending' }]])) });
+    const html = p.node('#kitchenBoard').innerHTML;
+    assert.match(html, /Khách hàng: Khách Đông/);
+    assert.match(html, /Nhân viên: Nhân viên An/);
+    assert.match(html, /Người gửi: Chưa xác định/);
+    assert.doesNotMatch(html, /Người mở đơn khác|Không được suy nguồn/);
+    assert.equal(p.requests.some(route => route.startsWith('/users') || route.startsWith('/roles')), false);
+});
 
 test('GET đầu tiên lỗi: số liệu chưa biết, có lối tải lại và không báo danh sách rỗng', async () => {
     const p = await page({ fail: true });

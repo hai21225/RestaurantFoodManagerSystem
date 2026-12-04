@@ -38,6 +38,7 @@
         const ledger = state.workspace === "ledger";
         $("paymentDesk").hidden = ledger;
         $("paymentLedger").hidden = !ledger;
+        $("cashierShiftBar").open = !ledger;
         for (const [id, selected] of [["checkoutTab", !ledger], ["ledgerTab", ledger]]) {
             $(id).setAttribute("aria-selected", String(selected));
             $(id).tabIndex = selected ? 0 : -1;
@@ -241,12 +242,17 @@
     async function receipt(order, tableBill = false) {
         const paid = tableBill ? null : session.payments.find((p) => p.status === "Paid");
         const settings = auth.hasRole("Admin") ? await window.restaurantApi.get("/management/settings") : null;
-        $("printReceipt").innerHTML = `<h1>${tableBill ? "TẠM TÍNH THEO BÀN" : paid ? "PHIẾU THANH TOÁN" : "PHIẾU TẠM TÍNH"}</h1>
-            ${settings ? `<h2>${esc(settings.restaurantName)}</h2><p>${esc(settings.address)}<br>${esc(settings.phone)}${settings.taxCode ? `<br>MST: ${esc(settings.taxCode)}` : ""}</p>` : ""}
+        const settingsName = settings?.restaurantName?.trim() || "";
+        const displaySettingsName = settingsName && !/^(DongHai|Restaurant Food Manager|Nhà Hàng Ẩm Thực Việt)$/i.test(settingsName);
+        $("printReceipt").innerHTML = `<h1>${tableBill ? "Tạm tính theo bàn" : paid ? "Phiếu thanh toán" : "Phiếu tạm tính"}</h1>
+            <p class="receipt-restaurant">DongHai</p>
+            ${displaySettingsName ? `<p>${esc(settingsName)}</p>` : ""}
+            ${settings ? `<p>${esc(settings.address)}<br>${esc(settings.phone)}${settings.taxCode ? `<br>MST: ${esc(settings.taxCode)}` : ""}</p>` : ""}
             <p>Bàn ${esc(tableBill ? order.tableNumber : tableName(order.tableId))}</p>
             <p>${tableBill ? order.orderIds.map((id) => `ORD-${id}`).join(", ") : `ORD-${order.orderId}`} · In lúc ${time(new Date().toISOString())}</p>
             ${tableBill ? '<p>Tổng hợp đơn đang mở. Thu tiền theo từng đơn.</p>' : `<p>${esc(labels[order.status] || order.status)}</p>`}
             ${itemsHtml(order.items, tableBill)}<div class="payment-total">${totals(order)}</div>
+            ${tableBill ? "" : window.restaurantOrderSubmitters.receiptHtml(order.kitchenSubmissions, time)}
             ${(tableBill ? order.notes : [order.note]).filter(Boolean).map((note) => `<p>Ghi chú: ${esc(note)}</p>`).join("")}
             ${paid ? `<p>Phiếu #${paid.paymentId} · ${esc(methods[paid.paymentMethod] || paid.paymentMethod)} · ${money(paid.amount)}<br>Mã ${esc(paid.transactionCode)}<br>Thu lúc ${time(paid.paidAt)}</p>` : ""}`;
         $("receiptPreview").innerHTML = $("printReceipt").innerHTML;

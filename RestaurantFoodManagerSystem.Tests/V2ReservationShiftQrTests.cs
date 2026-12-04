@@ -277,9 +277,11 @@ public sealed class V2ReservationShiftQrTests : TestBase
     [Fact]
     public async Task SeatedReservation_AllowsOrderWithoutReservationId_AndLinksOrder()
     {
-        var table = Db.RestaurantTables.First();
-        var size = Db.FoodSizes.First();
-        CurrentUser.UserId = Db.Users.First().Id;
+        var scenario = SeedOrderScenario();
+        var table = scenario.Table;
+        var size = scenario.Size;
+        var customer = SeedUser();
+        CurrentUser.UserId = customer.Id;
         CurrentUser.RoleList.Clear();
         CurrentUser.RoleList.Add(AuthPolicies.Roles.Customer);
 
@@ -296,6 +298,7 @@ public sealed class V2ReservationShiftQrTests : TestBase
 
         CurrentUser.RoleList.Clear();
         CurrentUser.RoleList.Add(AuthPolicies.Roles.Waiter);
+        CurrentUser.UserId = scenario.Staff.Id;
         await Reservations.SeatAsync(created.ReservationId, CancellationToken.None);
 
         var order = await Orders.CreateAsync(new CreateOrderRequest
@@ -305,6 +308,10 @@ public sealed class V2ReservationShiftQrTests : TestBase
         }, CancellationToken.None);
 
         Assert.Equal(created.ReservationId, order.ReservationId);
+        Assert.Equal(customer.Id, order.CustomerUserId);
+        var ticket = Db.KitchenOrders.Single(x => x.OrderId == order.OrderId);
+        Assert.Equal(scenario.Staff.Id, ticket.SubmittedByUserId);
+        Assert.Equal(OrderSubmitterTypes.Staff, ticket.SubmittedByType);
         var updatedReservation = await Reservations.GetByIdAsync(created.ReservationId, CancellationToken.None);
         Assert.Equal(order.OrderId, updatedReservation!.OrderId);
     }

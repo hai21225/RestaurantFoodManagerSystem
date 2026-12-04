@@ -34,8 +34,10 @@ public sealed partial class KitchenService
                     from t in tableGroup.DefaultIfEmpty()
                     join u in _db.Users.AsNoTracking() on o.CreatedBy equals u.Id into userGroup
                     from u in userGroup.DefaultIfEmpty()
+                    join sender in _db.Users.AsNoTracking() on ko.SubmittedByUserId equals (int?)sender.Id into senderGroup
+                    from sender in senderGroup.DefaultIfEmpty()
                     where !openOnly || (ko.Status != KitchenStatuses.Completed && ko.Status != KitchenStatuses.Cancelled)
-                    select new { ko, TableNumber = t.TableNumber, WaiterName = u.UserFullName };
+                    select new { ko, TableNumber = t.TableNumber, WaiterName = u.UserFullName, SubmittedByName = sender.UserFullName };
         if (ticketIds is not null) query = query.Where(r => ticketIds.Contains(r.ko.KitchenOrderId));
         if (since.HasValue)
         {
@@ -62,7 +64,9 @@ public sealed partial class KitchenService
         {
             var dto = KitchenOrderResponse.From(r.ko);
             dto.TableNumber = r.TableNumber ?? string.Empty;
-            dto.WaiterName = r.WaiterName;
+            // Alias cũ được giữ để client cũ còn đọc được; UI mới chỉ dùng nguồn trên phiếu.
+            dto.WaiterName = r.SubmittedByName ?? r.WaiterName;
+            dto.SubmittedByName = r.SubmittedByName;
             dto.ItemCount = itemCounts.GetValueOrDefault(r.ko.KitchenOrderId);
             return dto;
         }).ToList();
@@ -79,10 +83,14 @@ public sealed partial class KitchenService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
+            var matchesUnknown = "Chưa xác định".Contains(term, StringComparison.OrdinalIgnoreCase);
             query = query.Where(k => (from o in _db.Orders
                 join t in _db.RestaurantTables on o.TableId equals t.TableId
-                join u in _db.Users on o.CreatedBy equals u.Id
-                where o.OrderId == k.OrderId && (t.TableNumber.Contains(term) || u.UserFullName.Contains(term)) select o).Any()
+                where o.OrderId == k.OrderId && t.TableNumber.Contains(term) select o).Any()
+                || ((k.SubmittedByType == OrderSubmitterTypes.Customer || k.SubmittedByType == OrderSubmitterTypes.Staff)
+                    && _db.Users.Any(u => u.Id == k.SubmittedByUserId && u.UserFullName.Contains(term)))
+                || (matchesUnknown && ((k.SubmittedByType != OrderSubmitterTypes.Customer && k.SubmittedByType != OrderSubmitterTypes.Staff)
+                    || !_db.Users.Any(u => u.Id == k.SubmittedByUserId && u.UserFullName.Trim() != "")))
                 || (from ki in _db.KitchenOrderItems join oi in _db.OrderItems on ki.OrderItemId equals oi.Id
                     join fs in _db.FoodSizes on oi.SizeId equals fs.SizeId join f in _db.Foods on fs.FoodId equals f.FoodId
                     where ki.KitchenOrderId == k.KitchenOrderId && f.FoodName.Contains(term) select ki).Any());

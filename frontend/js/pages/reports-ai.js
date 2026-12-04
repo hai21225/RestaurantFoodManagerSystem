@@ -2,6 +2,7 @@
     const api = window.restaurantApi;
     const auth = window.restaurantAuth;
     let chat;
+    let suggestedDraft = null;
     const $ = (id) => document.getElementById(id);
 
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -42,6 +43,7 @@
         initialized: false,
         busy: false,
         configLoaded: false,
+        configBusy: false,
         turns: [],
         metrics: [],
         tables: [],
@@ -71,39 +73,54 @@
         node.classList.toggle("is-error", Boolean(isError));
     }
 
+    function setSendStatus(text, isError = false) {
+        const message = $("aiAdminSendStatus");
+        message.hidden = !text;
+        message.textContent = text;
+        message.classList.toggle("is-error", isError);
+    }
+
     function updateBadge(online, text) {
         const badge = $("aiConnectionBadge");
         if (!badge) return;
         badge.textContent = text;
         badge.classList.toggle("is-online", Boolean(online));
-        badge.classList.toggle("is-fallback", !online);
+        badge.classList.toggle("is-fallback", online === false);
+    }
+
+    function setConfigBusy(busy) {
+        state.configBusy = busy;
+        for (const id of ["aiBaseUrlInput", "aiModelInput", "aiApiKeyInput", "aiPingBtn", "aiSaveConfigBtn"]) {
+            $(id).disabled = busy;
+        }
     }
 
     async function loadConfig() {
-        if (!auth.hasRole("Admin")) return;
+        if (state.configLoaded || state.configBusy || !auth.hasRole("Admin")) return;
+        setConfigBusy(true);
+        updateBadge(null, "Đang tải cấu hình…");
+        setConfigNotice("");
         try {
             const cfg = await api.get("/ai/config");
             state.configLoaded = true;
             $("aiBaseUrlInput").value = cfg.baseUrl || "";
             $("aiModelInput").value = cfg.model || "";
             $("aiApiKeyInput").placeholder = cfg.hasApiKey
-                ? `Đã lưu key (${cfg.maskedApiKey}) — để trống nếu giữ nguyên`
-                : "Không bắt buộc nếu Kaggle không đặt key";
-            if (cfg.baseUrl) {
-                updateBadge(true, `Đã cấu hình ngrok · ${cfg.model}`);
-            } else {
-                updateBadge(false, "Chế độ nội bộ C# (Chưa gắn link ngrok)");
-            }
+                ? "Đã lưu khóa. Để trống để giữ nguyên."
+                : "Chỉ nhập nếu máy chủ yêu cầu";
+            updateBadge(null, cfg.baseUrl ? "Đã lưu địa chỉ · Chưa kiểm tra" : "Chưa có địa chỉ Qwen");
         } catch (err) {
             updateBadge(false, "Không đọc được cấu hình AI");
             setConfigNotice(err.message, true);
+        } finally {
+            setConfigBusy(false);
         }
     }
 
     async function pingConfig() {
-        if (state.busy) return;
-        setBusy(true);
-        setConfigNotice("Đang kiểm tra kết nối tới Kaggle / ngrok…");
+        if (state.configBusy || !auth.hasRole("Admin")) return;
+        setConfigBusy(true);
+        setConfigNotice("Đang kiểm tra kết nối Qwen…");
         try {
             const baseUrl = $("aiBaseUrlInput").value.trim();
             const rawKey = $("aiApiKeyInput").value.trim();
@@ -121,19 +138,19 @@
                     $("aiModelInput").value = res.activeModel || res.availableModels[0];
                 }
             }
-            updateBadge(res.reachable, res.reachable ? `Qwen sẵn sàng (${res.latencyMs}ms)` : "Mất kết nối ngrok · Dùng C# dự phòng");
+            updateBadge(res.reachable, res.reachable ? "Máy chủ Qwen phản hồi" : "Chưa kết nối được Qwen");
             setConfigNotice(res.message, !res.reachable);
         } catch (err) {
             updateBadge(false, "Lỗi kiểm tra kết nối");
             setConfigNotice(err.message, true);
         } finally {
-            setBusy(false);
+            setConfigBusy(false);
         }
     }
 
     async function saveConfig() {
-        if (state.busy) return;
-        setBusy(true);
+        if (state.configBusy || !auth.hasRole("Admin")) return;
+        setConfigBusy(true);
         setConfigNotice("");
         try {
             const baseUrl = $("aiBaseUrlInput").value.trim();
@@ -149,16 +166,17 @@
             $("aiModelInput").value = cfg.model || "";
             $("aiApiKeyInput").value = "";
             $("aiApiKeyInput").placeholder = cfg.hasApiKey
-                ? `Đã lưu key (${cfg.maskedApiKey}) — để trống nếu giữ nguyên`
-                : "Không bắt buộc nếu Kaggle không đặt key";
-            updateBadge(Boolean(cfg.baseUrl), cfg.baseUrl ? `Đã lưu · ${cfg.model}` : "Chế độ nội bộ C#");
+                ? "Đã lưu khóa. Để trống để giữ nguyên."
+                : "Chỉ nhập nếu máy chủ yêu cầu";
+            state.configLoaded = true;
+            updateBadge(null, cfg.baseUrl ? "Đã lưu địa chỉ · Chưa kiểm tra" : "Chưa có địa chỉ Qwen");
             setConfigNotice(cfg.baseUrl
-                ? "Đã lưu cấu hình kết nối Qwen runtime. Bạn có thể đặt câu hỏi phân tích ngay."
-                : "Đã xoá URL ngrok — hệ thống chuyển về chế độ tổng hợp số liệu C# nội bộ.");
+                ? "Đã lưu cấu hình Qwen."
+                : "Đã bỏ địa chỉ Qwen. Trợ lý sẽ dùng dữ liệu báo cáo có sẵn.");
         } catch (err) {
             setConfigNotice(err.message, true);
         } finally {
-            setBusy(false);
+            setConfigBusy(false);
         }
     }
 
@@ -169,10 +187,9 @@
         if (!state.turns.length) {
             list.innerHTML = `
                 <article class="ai-turn ai-turn--assistant">
-                    <div class="ai-turn-meta"><span>trợ lí AI donghai</span><span>5 mảng dữ liệu thực</span></div>
+                    <div class="ai-turn-meta"><span>Trợ lý AI Đông Hải</span></div>
                     <div class="ai-markdown">
-                        <p>Xin chào Quản trị viên! Tôi đối chiếu trực tiếp dữ liệu thật từ hệ thống trên <strong>5 mảng vận hành</strong>: Doanh thu &amp; khung giờ, Thực đơn &amp; biên lợi nhuận (COGS), Dự báo tồn kho nguyên liệu, Tốc độ bếp &amp; huỷ món, Bàn/Đặt chỗ &amp; Khuyến mãi.</p>
-                        <p>Hãy chọn một gợi ý nhanh phía trên hoặc nhập câu hỏi bất kỳ (ví dụ: <em>"So sánh doanh thu 7 ngày qua và chỉ ra nguyên liệu sắp hết"</em>).</p>
+                        <p>Chào bạn! Bạn muốn xem tình hình nhà hàng hôm nay hay hỏi về món bán chạy, tồn kho và hoạt động của bếp?</p>
                     </div>
                 </article>`;
         } else {
@@ -181,17 +198,15 @@
                     return `<article class="ai-turn ai-turn--user"><strong>Bạn:</strong> ${esc(turn.content)}</article>`;
                 }
                 const modeLabel = turn.isStreaming
-                    ? esc(turn.statusNote || "Đang gõ trực tiếp…")
-                    : turn.aiMode === "qwen"
-                        ? `Qwen (${esc(turn.model || "LLM")} · ${turn.latencyMs || 0}ms)`
-                        : "Tổng hợp định lượng C# (Dự phòng chuẩn xác)";
+                    ? esc(turn.statusNote || "Đang trả lời…")
+                    : turn.aiMode === "qwen" ? "Qwen" : turn.aiMode === "fallback" ? "Tổng hợp từ báo cáo" : "";
                 const bodyHtml = turn.content
                     ? formatMarkdownLite(turn.content)
-                    : `<p class="ai-thinking-status">${esc(turn.statusNote || "Đang truy vấn số liệu SQL…")}</p>`;
+                    : `<p class="ai-thinking-status">${esc(turn.statusNote || "Đang chuẩn bị câu trả lời…")}</p>`;
                 return `
                     <article class="ai-turn ai-turn--assistant" data-turn-index="${idx}">
                         <div class="ai-turn-meta">
-                            <span data-turn-period><strong>trợ lí AI donghai</strong> · ${esc(turn.periodLabel || "")}</span>
+                            <span data-turn-period><strong>Trợ lý AI Đông Hải</strong>${turn.periodLabel ? ` · ${esc(turn.periodLabel)}` : ""}</span>
                             <span data-turn-mode>${modeLabel}</span>
                         </div>
                         <div class="ai-markdown${turn.isStreaming ? " ai-streaming-cursor" : ""}" data-turn-body>${bodyHtml}</div>
@@ -213,6 +228,9 @@
         const metricsEl = $("aiAdminMetrics");
         const tablesEl = $("aiAdminTables");
         if (!metricsEl || !tablesEl) return;
+        metricsEl.hidden = state.metrics.length === 0;
+        tablesEl.hidden = state.tables.length === 0;
+        $("aiEvidenceEmpty").hidden = !metricsEl.hidden || !tablesEl.hidden;
 
         metricsEl.innerHTML = state.metrics.map((m) => `
             <article class="summary-tile tone-${esc(m.tone || "neutral")}">
@@ -225,9 +243,9 @@
             ? state.tables.map((tbl) => `
                 <section class="panel report-detail">
                     <div class="panel-header"><h4>${esc(tbl.title)}</h4></div>
-                    <div class="report-table-wrap">
+                    <div class="report-table-wrap" role="region" aria-label="${esc(tbl.title)}" tabindex="0">
                         <table class="revenue-table">
-                            <thead><tr>${(tbl.columns || []).map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+                            <thead><tr>${(tbl.columns || []).map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr></thead>
                             <tbody>
                                 ${(tbl.rows || []).length
                                     ? tbl.rows.map((r) => `<tr>${r.map((cell, idx) => idx === 0 ? `<th scope="row">${esc(cell)}</th>` : `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")
@@ -236,7 +254,7 @@
                         </table>
                     </div>
                 </section>`).join("")
-            : `<section class="panel report-detail"><p class="reporting-caption" style="margin:0;">Các chỉ số KPI và bảng đối chiếu chi tiết sẽ hiển thị tại đây ngay sau khi phân tích.</p></section>`;
+            : "";
     }
 
     function setBusy(busy) {
@@ -244,12 +262,9 @@
         const sendBtn = $("aiAdminSendBtn");
         if (sendBtn) {
             sendBtn.disabled = busy;
-            sendBtn.textContent = busy ? "Đang phân tích…" : "Gửi phân tích";
+            sendBtn.textContent = busy ? "Đang gửi…" : "Gửi";
         }
-        for (const id of ["aiPingBtn", "aiSaveConfigBtn", "aiClearChatBtn", "aiAdminPromptInput"]) {
-            const el = $(id);
-            if (el) el.disabled = busy;
-        }
+        $("aiClearChatBtn").disabled = busy;
         document.querySelectorAll("[data-ai-slice], [data-ai-followup], .ai-conversation-picker button, .ai-conversation-picker select").forEach((btn) => {
             btn.disabled = busy;
         });
@@ -267,15 +282,15 @@
         const periodEl = card.querySelector("[data-turn-period]");
         const modeEl = card.querySelector("[data-turn-mode]");
         const bodyEl = card.querySelector("[data-turn-body]");
-        if (periodEl) periodEl.innerHTML = `<strong>trợ lí AI donghai</strong> · ${esc(turn.periodLabel || "")}`;
+        if (periodEl) periodEl.innerHTML = `<strong>Trợ lý AI Đông Hải</strong>${turn.periodLabel ? ` · ${esc(turn.periodLabel)}` : ""}`;
         if (modeEl) modeEl.textContent = turn.isStreaming
-            ? (turn.statusNote || "Đang gõ trực tiếp…")
-            : (turn.aiMode === "qwen" ? `Qwen (${turn.model || "LLM"} · ${turn.latencyMs || 0}ms)` : "Tổng hợp định lượng C# (Dự phòng chuẩn xác)");
+            ? (turn.statusNote || "Đang trả lời…")
+            : (turn.aiMode === "qwen" ? "Qwen" : "Tổng hợp từ báo cáo");
         if (bodyEl) {
             bodyEl.classList.toggle("ai-streaming-cursor", Boolean(turn.isStreaming));
             bodyEl.innerHTML = turn.content
                 ? formatMarkdownLite(turn.content)
-                : `<p class="ai-thinking-status">${esc(turn.statusNote || "Đang truy vấn số liệu SQL…")}</p>`;
+                : `<p class="ai-thinking-status">${esc(turn.statusNote || "Đang chuẩn bị câu trả lời…")}</p>`;
         }
         list.scrollTop = list.scrollHeight;
     }
@@ -284,19 +299,19 @@
         const trimmed = String(promptText ?? "").trim();
         if (!trimmed || state.busy) return;
         const identity = auth.getToken();
+        setSendStatus("Đang gửi tin nhắn…");
         setBusy(true);
         try {
             const conversationId = await chat.ensure();
             if (identity !== auth.getToken()) return;
-            const assistantTurn = { role: "assistant", content: "", isStreaming: true, statusNote: "Đang truy vấn và phân tích…" };
+            const assistantTurn = { role: "assistant", content: "", isStreaming: true, statusNote: "Đang chuẩn bị câu trả lời…" };
             state.turns.push({ role: "user", content: trimmed }, assistantTurn);
             const turnIdx = state.turns.length - 1;
             renderChat();
             let completed = false;
             await api.streamPost("/ai/admin/analyze/stream", {
                 conversationId, clientRequestId: window.crypto.randomUUID(), prompt: trimmed,
-                ...(sliceHint ? { sliceHint } : {}),
-                periodHint: $("reportPeriod")?.value || null
+                ...(sliceHint ? { sliceHint } : {})
             }, (eventName, data) => {
                 if (identity !== auth.getToken() || conversationId !== chat.id) return;
                 if (eventName === "status") {
@@ -315,69 +330,103 @@
                     assistantTurn.content = data.answer || "";
                     assistantTurn.isStreaming = false;
                     assistantTurn.aiMode = data.aiMode;
-                    assistantTurn.model = data.model;
-                    assistantTurn.latencyMs = data.latencyMs;
                     updateStreamingTurnDom(turnIdx);
                     completed = true;
-                    updateBadge(data.aiMode === "qwen", data.aiMode === "qwen" ? `Qwen trực tuyến (${data.latencyMs}ms)` : "Đang dùng bộ tổng hợp C# dự phòng");
                 }
             });
             if (!completed) throw new Error("Chưa nhận kết quả cuối. Hãy tải lại hội thoại trước khi gửi lại.");
-            if (identity === auth.getToken()) await chat.reload();
+            if (identity === auth.getToken()) {
+                setSendStatus("");
+                try {
+                    await chat.reload();
+                } catch (_) {
+                    if (identity === auth.getToken()) setSendStatus("Đã nhận câu trả lời. Chưa tải lại được lịch sử hội thoại.", true);
+                }
+                return true;
+            }
         } catch (error) {
             if (identity !== auth.getToken()) return;
             try { await chat.reload(); } catch (_) { applyConversation(null); }
-            setConfigNotice(error.message, true);
-        } finally { setBusy(false); }
+            const message = /Backend|CORS/.test(error.message || "")
+                ? "Mất kết nối. Bạn thử gửi lại nhé." : error.message;
+            setSendStatus(message || "Chưa gửi được câu hỏi. Bạn thử lại nhé.", true);
+        } finally {
+            if (identity !== auth.getToken()) setSendStatus("");
+            setBusy(false);
+        }
+    }
+
+    function showView(config) {
+        $("aiChatViewBtn").setAttribute("aria-pressed", String(!config));
+        $("aiConfigViewBtn").setAttribute("aria-pressed", String(config));
+        $("aiChatView").hidden = config;
+        $("aiConfigView").hidden = !config;
+        if (config) loadConfig();
+    }
+
+    function suggestPrompt(prompt, sliceHint = null) {
+        const input = $("aiAdminPromptInput");
+        suggestedDraft = { prompt, sliceHint };
+        input.value = prompt;
+        input.focus();
     }
 
     function init() {
-        if (state.initialized || !$("tabAiAssistantPanel")) return;
+        if (state.initialized || !$("tabAiAssistantPanel") || !auth.hasRole("Admin")) return;
         state.initialized = true;
-        const picker = document.createElement("div");
-        $("aiAdminChatList").before(picker);
-        chat = window.restaurantAiConversations.mount(picker, "AdminAnalytics", {
-            onLoad: applyConversation, onError: (error) => setConfigNotice(error.message, true), isBusy: () => state.busy
+        chat = window.restaurantAiConversations.mount($("aiReportConversationPicker"), "AdminAnalytics", {
+            onLoad: applyConversation, onError: (error) => setSendStatus(error.message, true), isBusy: () => state.busy
         });
         setBusy(true);
-        chat.refresh().catch((error) => setConfigNotice(error.message, true)).finally(() => setBusy(false));
+        chat.refresh().catch((error) => setSendStatus(error.message, true)).finally(() => setBusy(false));
         renderChat();
         renderEvidence();
 
-        $("aiPingBtn")?.addEventListener("click", pingConfig);
-        $("aiSaveConfigBtn")?.addEventListener("click", saveConfig);
+        $("aiChatViewBtn").addEventListener("click", () => showView(false));
+        $("aiConfigViewBtn").addEventListener("click", () => showView(true));
+        $("aiPingBtn").addEventListener("click", pingConfig);
+        $("aiSaveConfigBtn").addEventListener("click", saveConfig);
+        for (const id of ["aiBaseUrlInput", "aiModelInput", "aiApiKeyInput"]) {
+            $(id).addEventListener("input", () => {
+                updateBadge(null, "Có thay đổi chưa lưu");
+                setConfigNotice("");
+            });
+        }
 
         $("aiAdminForm")?.addEventListener("submit", (e) => {
             e.preventDefault();
-            const val = $("aiAdminPromptInput").value.trim();
-            if (!val) return;
-            $("aiAdminPromptInput").value = "";
-            sendPrompt(val, null);
+            const input = $("aiAdminPromptInput");
+            const draft = input.value;
+            if (!draft.trim() || state.busy) return;
+            const identity = auth.getToken();
+            const suggestion = suggestedDraft?.prompt === draft ? suggestedDraft : null;
+            suggestedDraft = null;
+            input.value = "";
+            sendPrompt(draft, suggestion?.sliceHint).then((completed) => {
+                if (identity !== auth.getToken()) return;
+                if (!completed && !input.value) {
+                    input.value = draft;
+                    suggestedDraft = suggestion;
+                }
+            });
         });
 
         $("aiSliceChips")?.addEventListener("click", (e) => {
             const btn = e.target.closest("[data-ai-slice]");
             if (!btn || state.busy) return;
-            sendPrompt(btn.dataset.aiPrompt || btn.textContent, btn.dataset.aiSlice);
+            suggestPrompt(btn.dataset.aiPrompt, btn.dataset.aiSlice);
         });
 
         $("aiFollowUpBar")?.addEventListener("click", (e) => {
             const btn = e.target.closest("[data-ai-followup]");
             if (!btn || state.busy) return;
-            sendPrompt(btn.dataset.aiFollowup, null);
+            suggestPrompt(btn.dataset.aiFollowup);
         });
 
         $("aiClearChatBtn")?.addEventListener("click", () => {
-            if (!state.busy) chat.reload().catch((error) => setConfigNotice(error.message, true));
+            if (!state.busy) chat.reload().catch((error) => setSendStatus(error.message, true));
         });
     }
 
-    window.restaurantAdminAi = {
-        activate() {
-            init();
-            if (!state.configLoaded) {
-                loadConfig();
-            }
-        }
-    };
+    window.restaurantAdminAi = { activate: init };
 })();

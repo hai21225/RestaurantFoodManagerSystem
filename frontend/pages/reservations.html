@@ -3,17 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Đặt bàn - Restaurant Food Manager</title>
+    <title>Đặt bàn - DongHai</title>
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
-    <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
-    <link rel="stylesheet" href="../css/pages/v2-customer.css?v=20261201-ui1">
+    <link rel="stylesheet" href="../css/components.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/v2-customer.css?v=customer-layout1">
     <script src="../js/common/auth.js?v=20261201-ten3" defer></script>
     <script src="../js/common/api.js?v=20261201-ten3" defer></script>
-    <script src="../js/common/navigation.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/navigation.js?v=20261204-qr-entry1" defer></script>
+    <script src="../js/common/customer-navigation.js?v=20261204-logo1" defer></script>
     <script src="../js/common/realtime.js?v=20261201-ten3" defer></script>
-    <script src="../js/pages/reservations.js?v=20261201-ten3" defer></script>
+    <script src="../js/pages/reservations.js?v=booking-ui2" defer></script>
 </head>
 <body class="service-workspace service-workspace--reservations">
     <div class="app-shell">
@@ -52,7 +53,7 @@
                 <p id="reservationNotice" class="v2-notice" role="status" hidden></p>
 
                 <details class="panel" style="margin-bottom: 14px;">
-                    <summary style="cursor: pointer; font-weight: 700;">Hướng dẫn trạng thái đặt bàn &amp; tiền cọc</summary>
+                    <summary style="cursor: pointer; font-weight: 700;">Trạng thái đặt bàn và tiền cọc</summary>
                     <div class="v2-form-grid" style="margin-top: 12px; font-size: 13px; line-height: 1.5;">
                         <div>
                             <strong>Trạng thái lịch đặt</strong>
@@ -61,7 +62,7 @@
                                 <li><span class="v2-badge is-confirmed">Đã xác nhận</span> — Đã giữ bàn; bàn chuyển trạng thái <em>Đang có khách giữ</em> trước giờ hẹn.</li>
                                 <li><span class="v2-badge is-seated">Đã nhận bàn</span> — Khách đã tới, bàn chuyển sang phục vụ.</li>
                                 <li><span class="v2-badge is-available">Hoàn tất</span> — Khách đã thanh toán xong đơn.</li>
-                                <li><span class="v2-badge is-noshow">Không đến</span> — Quá giờ hẹn khách không tới; trả bàn thủ công.</li>
+                                <li><span class="v2-badge is-noshow">Không đến</span> — Đã quá giờ hẹn. Nhân viên xác nhận để trả bàn.</li>
                                 <li><span class="v2-badge is-cancelled">Đã hủy</span> — Lịch đặt đã bị hủy.</li>
                             </ul>
                         </div>
@@ -99,6 +100,10 @@
                             </div>
                             <form id="bookingForm" class="v2-card-list" novalidate>
                                 <div class="v2-field">
+                                    <label for="bookPartySize">Số khách</label>
+                                    <input id="bookPartySize" type="number" min="1" max="50" step="1" value="2" required aria-describedby="bookTableFeedback">
+                                </div>
+                                <div class="v2-field">
                                     <label for="bookArea">Lọc theo khu vực</label>
                                     <select id="bookArea">
                                         <option value="all">Tất cả khu vực</option>
@@ -106,7 +111,9 @@
                                 </div>
                                 <div class="v2-field">
                                     <label for="bookTable">Chọn bàn</label>
-                                    <select id="bookTable" required></select>
+                                    <select id="bookTable" required disabled aria-describedby="bookTableFeedback bookTableHint"></select>
+                                    <small id="bookTableFeedback" role="status"></small>
+                                    <small id="bookTableHint">Bàn gợi ý theo số chỗ. Nhà hàng sẽ kiểm tra lịch khi bạn gửi yêu cầu.</small>
                                 </div>
                                 <div class="v2-field">
                                     <label for="bookName">Tên khách hàng</label>
@@ -126,15 +133,9 @@
                                         <input id="bookTo" type="datetime-local" required>
                                     </div>
                                 </div>
-                                <div class="v2-form-grid">
-                                    <div class="v2-field">
-                                        <label for="bookPartySize">Số khách</label>
-                                        <input id="bookPartySize" type="number" min="1" max="50" value="2" required>
-                                    </div>
-                                    <div class="v2-field">
-                                        <label for="bookDeposit">Tiền cọc (VNĐ)</label>
-                                        <input id="bookDeposit" type="number" min="0" step="10000" value="0">
-                                    </div>
+                                <div class="v2-field">
+                                    <label for="bookDeposit">Tiền cọc (VNĐ)</label>
+                                    <input id="bookDeposit" type="number" min="0" step="10000" value="0">
                                 </div>
                                 <div class="v2-field">
                                     <label for="bookNote">Ghi chú</label>
@@ -181,6 +182,16 @@
         </div>
     </div>
 
+    <dialog id="reservationQrDialog" class="form-dialog" aria-labelledby="reservationQrTitle">
+        <div class="form-dialog-header">
+            <div>
+                <h2 id="reservationQrTitle">Mã QR tại bàn</h2>
+                <p id="reservationQrTable"></p>
+            </div>
+            <button id="closeReservationQr" class="dialog-close-button" type="button" aria-label="Đóng thông tin QR">×</button>
+        </div>
+        <p class="v2-notice">Lịch đặt này chưa có ảnh mã QR. Khi đến quán, bạn có thể quét mã tại bàn hoặc nhờ nhân viên hỗ trợ.</p>
+    </dialog>
     <dialog id="momoDepositDialog" class="form-dialog" aria-labelledby="momoDepositTitle">
         <div class="form-dialog-header">
             <div>

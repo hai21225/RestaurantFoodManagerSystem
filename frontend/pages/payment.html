@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Thanh toán - Restaurant Food Manager</title>
+    <title>Thanh toán - DongHai</title>
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
-    <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
-    <link rel="stylesheet" href="../css/pages/payment.css?v=20261101-mobile-ledger">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
-    <link rel="stylesheet" href="../css/pages/payment-sahara.css?v=20261112-stitch-layout3">
+    <link rel="stylesheet" href="../css/components.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/payment.css?v=20261204-submitter1">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/payment-sahara.css?v=donghai1">
 </head>
 <body class="payment-page service-workspace service-workspace--payment">
     <div class="app-shell">
@@ -67,9 +67,13 @@
                             <button type="button" class="secondary-action" id="ackPaymentButton" hidden>Đã đối chiếu, tiếp tục</button>
                         </div>
                     </section>
-                    <section id="cashierShiftBar" class="panel" aria-labelledby="cashierShiftTitle">
+                    <details id="cashierShiftBar" class="panel cashier-shift-card" open>
+                        <summary class="cashier-shift-summary">
+                            <strong id="cashierShiftTitle">Đang kiểm tra ca…</strong>
+                            <span class="cashier-shift-show">Quản lý ca <span aria-hidden="true">▾</span></span>
+                            <span class="cashier-shift-hide">Thu gọn <span aria-hidden="true">▴</span></span>
+                        </summary>
                         <div class="panel-header">
-                            <div><p class="eyebrow">Ca thu ngân</p><h3 id="cashierShiftTitle">Đang kiểm tra ca…</h3></div>
                             <div class="payment-actions">
                                 <button class="secondary-action" type="button" id="shiftHistoryButton">Lịch sử ca</button>
                                 <button class="primary-action" type="button" id="closeShiftButton" hidden>Đóng ca &amp; Đối soát</button>
@@ -81,7 +85,7 @@
                             <label><span>Ghi chú mở ca</span><input id="openShiftNoteInput" type="text" maxlength="500" placeholder="Không bắt buộc"></label>
                             <button class="primary-action" type="submit" id="openShiftSubmit">Mở ca</button>
                         </form>
-                    </section>
+                    </details>
                     <div id="paymentDesk" class="payment-layout" role="tabpanel" aria-labelledby="checkoutTab">
                         <details id="paymentQueue" class="panel bill-list-panel" open>
                             <summary class="queue-heading">
@@ -132,7 +136,7 @@
                         </section>
                     </div>
                     <section id="paymentLedger" class="panel payment-ledger" role="tabpanel" aria-labelledby="ledgerTab" hidden>
-                        <div class="panel-header"><h3 id="ledger-title">Danh sách phiếu thu</h3><span>Ngày lọc theo giờ Việt Nam, dựa trên thời điểm thu</span></div>
+                        <div class="panel-header"><h3 id="ledger-title">Danh sách phiếu thu</h3><span>Lọc theo giờ thu tiền tại Việt Nam</span></div>
                         <form id="paymentFilters" class="payment-filters">
                             <label><span>Trạng thái phiếu</span><select name="status"><option value="">Tất cả</option><option value="Paid">Đã thu</option><option value="Pending">Đang chờ</option><option value="Failed">Thất bại</option><option value="Refunded">Đã hoàn</option></select></label>
                             <label><span>Phương thức</span><select name="method"><option value="">Tất cả</option><option value="Cash">Tiền mặt</option><option value="Card">Thẻ</option><option value="Bank">Ngân hàng</option><option value="EWallet">Ví điện tử khác</option><option value="Transfer">Chuyển khoản</option><option value="MoMo">MoMo</option></select></label>
@@ -179,8 +183,9 @@
     <script src="../js/common/auth.js?v=20261201-ten3"></script>
     <script src="../js/common/api.js?v=20261201-ten3"></script>
     <script src="../js/common/realtime.js?v=20261201-ten3"></script>
-    <script src="../js/common/navigation.js?v=20261201-ten3"></script>
+    <script src="../js/common/navigation.js?v=20261204-qr-entry1"></script>
     <script src="../js/common/payment-session.js?v=20261201-ten3"></script>
-    <script src="../js/pages/payment.js?v=20261201-ten3"></script>
+    <script src="../js/common/order-submitters.js?v=20261204-submitter1"></script>
+    <script src="../js/pages/payment.js?v=20261204-submitter1"></script>
 </body>
 </html>

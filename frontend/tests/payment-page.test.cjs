@@ -24,7 +24,7 @@ class Element {
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const copy = value => JSON.parse(JSON.stringify(value));
 function storage() { const data = new Map(); return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) }; }
-async function page({ empty = true, failQueue = false, failLedger = false, hold = false, holdLedger = false, hash = '', mobile = false } = {}) {
+async function page({ empty = true, failQueue = false, failLedger = false, hold = false, holdLedger = false, hash = '', mobile = false, submissions = null, paidOrder = false } = {}) {
     const nodes = new Map(), node = id => { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); };
     node('queueStatus').value = 'all';
     node('paymentQueue').open = true;
@@ -32,7 +32,7 @@ async function page({ empty = true, failQueue = false, failLedger = false, hold 
     let release, releaseLedger;
     if (hold) server.hold = new Promise(resolve => { release = () => { server.hold = null; resolve(); }; });
     if (holdLedger) server.holdLedger = new Promise(resolve => { releaseLedger = () => { server.holdLedger = null; resolve(); }; });
-    const order = { orderId: 42, tableId: 3, status: 'Ready', subtotal: 40000, totalAmount: 40000, discountAmount: 0, taxAmount: 0, serviceChargeAmount: 0, items: [{ foodName: 'Cơm gà', sizeName: 'Phần', quantity: 1, unitPrice: 40000, status: 'Completed' }] };
+    const order = { orderId: 42, tableId: 3, status: paidOrder ? 'Paid' : 'Ready', kitchenSubmissions: submissions, subtotal: 40000, totalAmount: 40000, discountAmount: 0, taxAmount: 0, serviceChargeAmount: 0, items: [{ foodName: 'Cơm gà', sizeName: 'Phần', quantity: 1, unitPrice: 40000, status: 'Completed' }] };
     const payment = { paymentId: 9, orderId: 80, paymentMethod: 'Cash', status: 'Paid', amount: 50000, transactionCode: 'TEST-9' };
     const api = { async get(route) {
         calls.push(route);
@@ -53,8 +53,9 @@ async function page({ empty = true, failQueue = false, failLedger = false, hold 
             return { items: !server.empty && selected ? [copy(order)] : [], total: !server.empty && selected ? 1 : 0, readyTotal: server.empty ? 0 : 1, kitchenTotal: 0 };
         }
         if (route === '/cashier-shifts/current') throw Object.assign(new Error('No open shift'), { status: 404 });
-        if (route.startsWith('/payments/order/')) return [];
+        if (route.startsWith('/payments/order/')) return paidOrder ? [{ ...payment, orderId: 42, amount: 40000 }] : [];
         if (route === '/orders/42') return copy(order);
+        if (route === '/orders/table/3/bill') return { ...copy(order), orderIds: [42], tableNumber: '3', notes: [], items: order.items.map(item => ({ ...item, lineTotal: 40000 })) };
         throw new Error('Unexpected GET ' + route);
     } };
     for (const method of ['post', 'patch', 'delete']) api[method] = async (...args) => { writes.push({ method, args }); throw new Error('Writes forbidden'); };
@@ -68,7 +69,7 @@ async function page({ empty = true, failQueue = false, failLedger = false, hold 
         addEventListener: (name, handler) => windowHandlers.set(name, handler), setInterval() {}, clearInterval() {} };
     class FormData { constructor(form) { return Object.entries(form.fields || {}); } }
     const context = vm.createContext({ window, document, URL, URLSearchParams, FormData });
-    for (const file of ['../js/common/payment-session.js', '../js/pages/payment.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, file), 'utf8'), context);
+    for (const file of ['../js/common/order-submitters.js', '../js/common/payment-session.js', '../js/pages/payment.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, file), 'utf8'), context);
     await settle();
     return { node, calls, writes, server, release, releaseLedger, window, windowHandlers,
         async click(id) { node(id).emit('click'); await settle(); },
@@ -89,6 +90,34 @@ test('initial GET failure shows unknown counts and retry guidance instead of val
     assert.equal(p.node('confirmPaymentButton').disabled, true);
     assert.equal(p.node('refreshPaymentsButton').disabled, false);
     assert.equal(p.writes.length, 0);
+});
+
+test('Phiếu tạm tính và đã thanh toán dùng cùng nguồn gửi theo từng đợt trên preview và bản in', async () => {
+    const submissions = [
+        { kitchenOrderId: 23, submittedByType: 'Customer', submittedByName: 'Đông', submissionKind: 'OrderSubmission', sentAt: '2026-12-04T05:00:00Z', orderItemIds: [29] },
+        { kitchenOrderId: 24, submittedByType: 'Staff', submittedByName: 'An', submissionKind: 'QuantityIncrease', sentAt: '2026-12-04T05:05:00Z', orderItemIds: [30] }
+    ];
+    for (const paidOrder of [false, true]) {
+        const p = await page({ empty: false, submissions, paidOrder });
+        await p.selectOrder(42); await p.click('printBillButton');
+        const preview = p.node('receiptPreview').innerHTML;
+        assert.equal(p.node('receiptDialog').open, true);
+        assert.match(preview, /Phiếu #23 · Dòng món #29 · Khách hàng: Đông/);
+        assert.match(preview, /Phiếu #24 · Dòng món #30 · Nhân viên: An/);
+        assert.match(preview, paidOrder ? /Phiếu thanh toán/ : /Phiếu tạm tính/);
+        assert.equal(preview, p.node('printReceipt').innerHTML);
+        assert.equal(p.calls.some(route => route.startsWith('/users') || route.startsWith('/roles')), false);
+        assert.equal(p.writes.length, 0);
+    }
+});
+
+test('Phiếu đơn cũ ghi chưa xác định; tạm tính theo bàn không dùng truy vết của một đơn riêng', async () => {
+    const p = await page({ empty: false });
+    await p.selectOrder(42); await p.click('printBillButton');
+    assert.match(p.node('receiptPreview').innerHTML, /Người gửi: Chưa xác định/);
+    await p.click('tableBillButton');
+    assert.match(p.node('receiptPreview').innerHTML, /Tạm tính theo bàn/);
+    assert.doesNotMatch(p.node('receiptPreview').innerHTML, /receipt-submissions|Lượt gửi món/);
 });
 
 test('successful empty GET is a real zero even without a selected order; retry clears the previous error', async () => {

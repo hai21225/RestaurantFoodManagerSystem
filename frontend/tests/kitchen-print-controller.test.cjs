@@ -42,7 +42,7 @@ function page({ roles = ["Chef"], data = ticket(), printError = false } = {}) {
         }
     };
     const context = { window, document: { body, getElementById: $ }, Date };
-    for (const file of ["preparation-timing.js", "kitchen-printing.js", "kitchen-print-controller.js"]) vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/common", file), "utf8"), context);
+    for (const file of ["order-submitters.js", "preparation-timing.js", "kitchen-printing.js", "kitchen-print-controller.js"]) vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/common", file), "utf8"), context);
     controller = window.restaurantKitchenPrintController.create({ session, auth,
         async refresh(id) {
             reads.push(id); session.loading = true; session.loaded = false;
@@ -62,6 +62,21 @@ function page({ roles = ["Chef"], data = ticket(), printError = false } = {}) {
         async event(type) { for (const fn of events.get(type) || []) await fn({}); await settle(); }
     };
 }
+
+test("sender changes during print preflight update the preview and require another explicit click", async () => {
+    const original = { ...ticket(), submittedByUserId: 9, submittedByType: "Customer", submittedByName: "Khách Đông", submissionKind: "OrderSubmission" };
+    const p = page({ data: original });
+    await p.controller.open(10);
+    assert.match(p.$("kitchenPrintPreview").innerHTML, /<dt>Khách hàng<\/dt><dd>Khách Đông<\/dd>/);
+    p.data({ ...original, submittedByName: "Tên đã cập nhật" });
+    await p.$("kitchenPrintButton").emit("click");
+    assert.equal(p.prints.length, 0);
+    assert.match(p.$("kitchenPrintPreview").innerHTML, /Tên đã cập nhật/);
+    await p.$("kitchenPrintButton").emit("click");
+    assert.equal(p.prints.length, 1);
+    assert.match(p.prints[0].html, /Tên đã cập nhật/);
+    assert.doesNotMatch(p.prints[0].html, /Khách Đông/);
+});
 
 test("open reads the full fresh mixed ticket and previews without printing; sync does not recurse", async () => {
     const p = page();
