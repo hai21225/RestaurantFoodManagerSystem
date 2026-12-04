@@ -541,6 +541,19 @@
     window.addEventListener("restaurant:realtime-connected", () => {
         if (!session.busy && !session.loading && !dialog.open && !dishDialog.open && !$("#orderHistoryDialog").open) refresh(true);
     });
+    window.restaurantOrderCart = {
+        canAdd: () => hasTableContext() && !locked() && state.foods.length > 0,
+        chooseSuggestedDish: async (foodId, sizeId) => {
+            if (!window.restaurantOrderCart.canAdd()) return false;
+            await loadMenu();
+            if (!window.restaurantOrderCart.canAdd()) return false;
+            const food = state.foods.find(entry => entry.foodId === foodId && (entry.sizes || []).some(size => size.sizeId === sizeId));
+            if (!food) return false;
+            openDish(foodId);
+            return true;
+        }
+    };
+
     window.addEventListener("pageshow", (event) => { startPolling(); if (event.persisted) refresh(true); });
     window.addEventListener("pagehide", () => { window.clearInterval(poll); window.clearInterval(preparationClock); });
 })();

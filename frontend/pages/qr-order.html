@@ -9,11 +9,13 @@
     <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
     <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261112-stitch-layout3">
     <link rel="stylesheet" href="../css/pages/v2-customer.css?v=20261117-v2fix1">
+    <link rel="stylesheet" href="../css/pages/ai-assistant.css?v=20261130-menu16">
     <script src="../js/common/auth.js?v=20261117-v2fix1" defer></script>
-    <script src="../js/common/api.js?v=20261117-v2fix1" defer></script>
+    <script src="../js/common/api.js?v=20261130-chat3" defer></script>
     <script src="../js/common/navigation.js?v=20261112-service-nav10" defer></script>
     <script src="../js/common/realtime.js?v=20261117-v2fix1" defer></script>
-    <script src="../js/pages/qr-order.js?v=20261117-v2fix1" defer></script>
+    <script src="../js/pages/qr-order.js?v=20261130-menu16" defer></script>
+    <script src="../js/common/ai-conversations.js?v=20261130-chat3" defer></script><script src="../js/common/ai-menu-drawer.js?v=20261130-natural-restrictions" defer></script>
 </head>
 <body class="service-workspace service-workspace--qr-order">
     <div class="app-shell">
@@ -93,8 +95,11 @@
                                     <h2 id="qrMenuHeading">Thực đơn</h2>
                                     <span id="qrFoodCount">0 món</span>
                                 </div>
-                                <input id="qrSearchInput" class="v2-search-input" type="search"
-                                    placeholder="Tìm món (VD: bo, bll)" autocomplete="off" aria-label="Tìm món">
+                                <div class="v2-actions-row">
+                                    <input id="qrSearchInput" class="v2-search-input" type="search"
+                                        placeholder="Tìm món (VD: bo, bll)" autocomplete="off" aria-label="Tìm món">
+                                    <button class="ai-trigger-btn" type="button" id="openQrAiMenuBtn" data-open-ai-menu>Gợi ý món AI</button>
+                                </div>
                             </div>
                             <div id="qrCategoryTabs" class="v2-pill-list" role="tablist"></div>
                             <div id="qrFoodGrid" class="v2-menu-grid"></div>

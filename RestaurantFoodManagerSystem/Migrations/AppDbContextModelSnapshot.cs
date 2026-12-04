@@ -22,6 +22,161 @@ namespace RestaurantFoodManagerSystem.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("AiConversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ActiveRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContextStateJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("GuestSessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("NextTurnNumber")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("OwnerUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ProcessingExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuestSessionId", "UpdatedAtUtc");
+
+                    b.HasIndex("OwnerUserId", "UpdatedAtUtc");
+
+                    b.ToTable("ai_conversations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AiConversation_Owner", "([OwnerUserId] IS NOT NULL AND [GuestSessionId] IS NULL) OR ([OwnerUserId] IS NULL AND [GuestSessionId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_AiConversation_Processing", "([ActiveRequestId] IS NULL AND [ProcessingExpiresAtUtc] IS NULL) OR ([ActiveRequestId] IS NOT NULL AND [ProcessingExpiresAtUtc] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_AiConversation_Turn", "[NextTurnNumber] > 0");
+
+                            t.HasCheckConstraint("CK_AiConversation_Type", "[Type] IN ('MenuConsult', 'AdminAnalytics') AND ([Type] <> 'AdminAnalytics' OR [OwnerUserId] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("AiConversationMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ClientRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MessageRole")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("RequestHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("ResponsePayloadJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("SenderUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(12)");
+
+                    b.Property<long>("TurnNumber")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderUserId");
+
+                    b.HasIndex("ConversationId", "ClientRequestId")
+                        .IsUnique()
+                        .HasFilter("[ClientRequestId] IS NOT NULL");
+
+                    b.HasIndex("ConversationId", "TurnNumber", "MessageRole")
+                        .IsUnique();
+
+                    b.ToTable("ai_conversation_messages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AiMessage_Role", "[MessageRole] IN ('user', 'assistant')");
+
+                            t.HasCheckConstraint("CK_AiMessage_Status", "[Status] IN ('Processing', 'Completed', 'Failed')");
+
+                            t.HasCheckConstraint("CK_AiMessage_Turn", "[TurnNumber] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("AiGuestSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("ai_guest_sessions", (string)null);
+                });
+
             modelBuilder.Entity("CashierShift", b =>
                 {
                     b.Property<int>("ShiftId")
@@ -1525,6 +1680,33 @@ namespace RestaurantFoodManagerSystem.Migrations
                         .IsUnique();
 
                     b.ToTable("users", (string)null);
+                });
+
+            modelBuilder.Entity("AiConversation", b =>
+                {
+                    b.HasOne("AiGuestSession", null)
+                        .WithMany()
+                        .HasForeignKey("GuestSessionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Users", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AiConversationMessage", b =>
+                {
+                    b.HasOne("AiConversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Users", null)
+                        .WithMany()
+                        .HasForeignKey("SenderUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("CashierShift", b =>
