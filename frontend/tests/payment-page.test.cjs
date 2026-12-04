@@ -24,7 +24,7 @@ class Element {
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const copy = value => JSON.parse(JSON.stringify(value));
 function storage() { const data = new Map(); return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) }; }
-async function page({ empty = true, failQueue = false, failLedger = false, hold = false, holdLedger = false, hash = '', mobile = false } = {}) {
+async function page({ empty = true, failQueue = false, failLedger = false, hold = false, holdLedger = false, hash = '', mobile = false, orderPayments = [] } = {}) {
     const nodes = new Map(), node = id => { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); };
     node('queueStatus').value = 'all';
     node('paymentQueue').open = true;
@@ -53,7 +53,7 @@ async function page({ empty = true, failQueue = false, failLedger = false, hold 
             return { items: !server.empty && selected ? [copy(order)] : [], total: !server.empty && selected ? 1 : 0, readyTotal: server.empty ? 0 : 1, kitchenTotal: 0 };
         }
         if (route === '/cashier-shifts/current') throw Object.assign(new Error('No open shift'), { status: 404 });
-        if (route.startsWith('/payments/order/')) return [];
+        if (route.startsWith('/payments/order/')) return copy(orderPayments);
         if (route === '/orders/42') return copy(order);
         throw new Error('Unexpected GET ' + route);
     } };
@@ -72,9 +72,40 @@ async function page({ empty = true, failQueue = false, failLedger = false, hold 
     await settle();
     return { node, calls, writes, server, release, releaseLedger, window, windowHandlers,
         async click(id) { node(id).emit('click'); await settle(); },
+        selectMethod(method) { documentHandlers.get('click')({ target: { closest: selector => selector === '[data-method]' ? { dataset: { method } } : null } }); },
         async selectOrder(id) { documentHandlers.get('click')({ target: { closest: selector => selector === '[data-select-order]' ? { dataset: { selectOrder: String(id) } } : null } }); await settle(); }
     };
 }
+
+test('QR transfer shows the amount and uses the existing manual Transfer confirmation', async () => {
+    const p = await page({ empty: false });
+    assert.doesNotMatch(p.node('methodList').innerHTML, /data-method="MoMo"/);
+    assert.match(p.node('methodList').innerHTML, /Chuyển khoản QR/);
+    assert.equal(p.node('transferQrPanel').hidden, true);
+
+    p.selectMethod('Transfer');
+    assert.equal(p.node('transferQrPanel').hidden, false);
+    assert.match(p.node('transferQrAmount').textContent, /40\.000đ/);
+    await p.click('confirmPaymentButton');
+    assert.equal(p.node('confirmDialog').open, true);
+    assert.match(p.node('confirmDescription').textContent, /Chỉ xác nhận khi đã nhận đủ tiền/);
+    assert.equal(p.writes.length, 0);
+
+    await p.node('confirmForm').emit('submit');
+    await settle();
+    assert.equal(p.writes.length, 1);
+    assert.equal(p.writes[0].method, 'post');
+    assert.equal(p.writes[0].args[0], '/payments');
+    assert.equal(p.writes[0].args[1].paymentMethod, 'Transfer');
+});
+
+test('QR transfer stays hidden when the order already has a paid receipt', async () => {
+    const p = await page({ empty: false, orderPayments: [{ paymentId: 12, status: 'Paid', paymentMethod: 'Transfer' }] });
+    p.selectMethod('Transfer');
+    assert.equal(p.node('transferQrPanel').hidden, true);
+    assert.equal(p.node('confirmPaymentButton').disabled, true);
+    assert.equal(p.writes.length, 0);
+});
 
 test('initial GET failure shows unknown counts and retry guidance instead of valid empty results', async () => {
     const p = await page({ failQueue: true, failLedger: true });

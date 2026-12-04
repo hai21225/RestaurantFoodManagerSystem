@@ -83,9 +83,6 @@
 .service-workspace--payment .invoice-confirm { display: grid; gap: 12px; padding-top: 22px; }
 .service-workspace--payment .invoice-confirm .payment-hint:empty { display: none; }
 .service-workspace--payment .confirm-payment-button { min-height: 50px; width: 100%; font-size: 14px; }
-.service-workspace--payment .momo-panel { padding-top: 20px; margin-top: 20px; gap: 12px; }
-.service-workspace--payment .momo-panel .payment-actions button { flex: 1 1 130px; }
-.service-workspace--payment .mock-label { border: 1px solid #ead6aa; border-radius: 9px; }
 .service-workspace--payment .invoice-history { padding: 0 28px; border-top: 1px solid var(--line); }
 .service-workspace--payment .invoice-history > summary { display: flex; align-items: center; min-height: 56px; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
 .service-workspace--payment .invoice-history > summary::after { content: '+'; margin-left: auto; }
