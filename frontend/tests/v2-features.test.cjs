@@ -125,7 +125,7 @@ async function openNavPage(role, currentPage = 'account.html') {
     };
 
     const context = vm.createContext({
-        window, document, location: window.location, URL, Headers, CustomEvent,
+        window, document, location: window.location, URL, URLSearchParams, Headers, CustomEvent,
         Response,
         fetch: async () => new Response(JSON.stringify(user), { status: 200, headers: { 'content-type': 'application/json' } })
     });
@@ -161,7 +161,7 @@ async function openAuthBrowser({ url = 'http://localhost:5500/pages/reservations
         createElement: () => ({ click() {}, remove() {} })
     };
     const context = vm.createContext({
-        window, document, URL, Headers, Response, CustomEvent,
+        window, document, URL, URLSearchParams, Headers, Response, CustomEvent,
         fetch: async (reqUrl, options) => {
             requests.push({ url: String(reqUrl), ...options });
             return handler(reqUrl, options);
@@ -240,11 +240,14 @@ test('api.js: public routes are anonymous without token and do not redirect', as
 
     const publicRoutes = [
         '/menu',
+        '/menu/paged',
         '/foods',
         '/categories',
         '/public/tables',
+        '/public/tables/paged',
         '/public/table-areas',
         '/public/promotions',
+        '/public/promotions/paged',
         '/auth/customer/register'
     ];
 

@@ -9,6 +9,8 @@ và SQL Server**; frontend dùng **HTML, CSS và JavaScript**, không cần npm 
 Chức năng chính: quản lý bàn và đặt bàn trước, gọi món tại bàn/QR, xử lý và in phiếu
 bếp, thu tiền và ca thu ngân, kho–nhập hàng, thực đơn–công thức, nhân viên–phân quyền,
 báo cáo và xuất CSV. Khách hàng có thể xem thực đơn và đăng ký đặt bàn.
+Bản này bổ sung gợi ý món bằng AI, trợ lý phân tích báo cáo cho quản trị viên
+và phân trang cho các danh sách lớn.
 
 ## Chuẩn bị
 
@@ -58,6 +60,12 @@ hãy dừng backend cũ rồi chạy lại BAT để áp dụng code hoặc seed
 .\start-backend.bat --backend   # Chỉ chạy backend, migration và seed
 .\start-backend.bat --frontend  # Chỉ chạy frontend
 ```
+
+## Trợ lý AI
+
+Đăng nhập bằng tài khoản quản trị viên, mở **Báo cáo → trợ lí AI donghai** để hỏi
+về số liệu nhà hàng. Mục **Cấu hình kết nối Qwen** dùng để thiết lập và kiểm tra
+kết nối. Khi Qwen không khả dụng, phần phân tích dùng chế độ tổng hợp C# dự phòng.
 
 ## Tài khoản theo vai trò
 

@@ -11,6 +11,19 @@ public class FoodToppingService
     }
 
 
+    public async Task<object> GetPageAsync(int foodId, int page, int pageSize, string? search, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        if (!await _db.Foods.AnyAsync(x => x.FoodId == foodId, ct)) throw new KeyNotFoundException("Food not found");
+        var query = _db.Toppings.AsNoTracking().Where(x => x.IsActive && _db.FoodToppings.Any(link => link.FoodId == foodId && link.ToppingId == x.ToppingId));
+        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.ToppingName.Contains(search.Trim()));
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderBy(x => x.ToppingName).ThenBy(x => x.ToppingId).Skip(skip).Take(pageSize)
+            .Select(x => new ToppingResponseDto { ToppingId = x.ToppingId, ToppingName = x.ToppingName, ToppingPrice = x.ToppingPrice,
+                IsActive = x.IsActive, IsAvailable = x.IsAvailable, StockQuantity = x.StockQuantity }).ToListAsync(ct);
+        return new { items, total, page, pageSize };
+    }
+
     // ============================
     // GET TOPPINGS OF FOOD
     // ============================

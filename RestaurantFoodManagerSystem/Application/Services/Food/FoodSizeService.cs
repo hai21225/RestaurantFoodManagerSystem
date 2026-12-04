@@ -5,11 +5,28 @@ public class FoodSizeService
 {
     private readonly AppDbContext _db;
 
+    public async Task<object> GetTargetLookupAsync(CancellationToken ct) => await (
+        from size in _db.FoodSizes.AsNoTracking() join food in _db.Foods.AsNoTracking() on size.FoodId equals food.FoodId
+        orderby food.FoodName, size.SizeId
+        select new { size.SizeId, size.SizeName, size.IsActive, food.FoodName, FoodIsActive = food.IsActive }).ToListAsync(ct);
+
     public FoodSizeService(AppDbContext db)
     {
         _db = db;
     }
 
+
+    public async Task<object> GetPageAsync(int foodId, int page, int pageSize, string? search, bool? active, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        if (!await _db.Foods.AnyAsync(x => x.FoodId == foodId, ct)) throw new KeyNotFoundException("Food not found");
+        var query = _db.FoodSizes.AsNoTracking().Where(x => x.FoodId == foodId);
+        if (active.HasValue) query = query.Where(x => x.IsActive == active.Value);
+        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.SizeName.Contains(search.Trim()));
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(x => x.SizeId).Skip(skip).Take(pageSize).ToListAsync(ct);
+        return new { items = rows.Select(MapToDto), total, page, pageSize };
+    }
 
     public async Task<List<FoodSizeResponseDto>>
         GetByFoodIdAsync(

@@ -4,6 +4,7 @@
     class OrderExtrasSession extends WriteGuard {
         constructor(options) {
             super({ ...options, key: "restaurant.orderExtrasPending" });
+            this.paged = options.paged === true;
             this.orderId = Number(this.pending?.context?.orderId || options.orderId);
             this.order = null; this.tables = []; this.promotions = []; this.loaded = false; this.loading = false;
         }
@@ -11,6 +12,21 @@
         async load() {
             this.loaded = false;
             if (!this.auth.hasRole("Admin", "Waiter", "Cashier") || !id(this.orderId)) throw fail("Chọn một đơn hợp lệ mà bạn có quyền xem.", 403);
+            if (this.paged) {
+                const order = await this.api.get(`/orders/${this.orderId}`);
+                if (order?.orderId !== this.orderId || !Array.isArray(order.items)) throw fail("Chưa đọc được đầy đủ đơn.", 502);
+                const [currentPage, emptyPage] = await Promise.all([
+                    this.api.get(`/restaurant-tables/paged?tableId=${order.tableId}&page=1&pageSize=1`),
+                    this.canEdit() ? this.api.get("/restaurant-tables/paged?page=1&pageSize=100&status=empty") : Promise.resolve({ items: [] })
+                ]);
+                if (!Array.isArray(currentPage?.items) || !Array.isArray(emptyPage?.items)) throw fail("Chưa đọc được danh sách bàn.", 502);
+                const byId = new Map();
+                for (const t of [...currentPage.items, ...emptyPage.items]) byId.set(t.tableId, t);
+                this.order = order; this.tables = [...byId.values()];
+                this.promotions = this.canEdit() ? await this.api.get("/management/promotions/active") : [];
+                this.loaded = true;
+                return;
+            }
             const [order, tables] = await Promise.all([this.api.get(`/orders/${this.orderId}`), this.api.get("/restaurant-tables")]);
             if (order?.orderId !== this.orderId || !Array.isArray(order.items) || !Array.isArray(tables)) throw fail("Chưa đọc được đầy đủ đơn/bàn.", 502);
             this.order = order; this.tables = tables;
@@ -45,8 +61,8 @@
                     const target = this.tables.find((t) => t.tableId === body.tableId);
                     if (!target?.isActive || target.status !== "Available" || target.tableId === this.order.tableId) throw fail("Bàn đích phải khác bàn hiện tại, đang hoạt động và đang trống.");
                     // GET danh sách là thuần đọc; backend vẫn khóa/chốt nguyên tử bàn đích.
-                    const orders = await this.api.get(`/orders?tableId=${body.tableId}&page=1&pageSize=100`);
-                    if (!Array.isArray(orders.items) || orders.items.some((o) => !terminal(o))) throw fail("Bàn đích đang có đơn hoặc chưa đối chiếu được trạng thái.");
+                    const orders = await this.api.get(`/orders?tableId=${body.tableId}&status=open&page=1&pageSize=1`);
+                    if (!Array.isArray(orders?.items) || orders.total > 0 || orders.items.some((o) => !terminal(o))) throw fail("Bàn đích đang có đơn hoặc chưa đối chiếu được trạng thái.");
                 }
                 if (kind === "remove" && this.order.promotionId !== Number(data.promotionId)) throw fail("Khuyến mãi trên đơn đã đổi.");
             }, () => {

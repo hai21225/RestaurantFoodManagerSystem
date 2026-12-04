@@ -34,6 +34,122 @@ public class RestaurantTableService
         return dto;
     }
 
+    public Task<object> GetPageAsync(int page, int pageSize, string? search, bool? active, CancellationToken ct) =>
+        GetPageAsync(page, pageSize, search, active, tableId: null, area: null, status: null, ct);
+
+    public async Task<object> GetPageAsync(int page, int pageSize, string? search, bool? active, int? tableId, string? area, string? status, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        var windowEnd = DateTime.UtcNow.AddHours(2);
+        var query = _db.RestaurantTables.AsNoTracking();
+        if (tableId.HasValue) query = query.Where(x => x.TableId == tableId.Value);
+        if (active.HasValue) query = query.Where(x => x.IsActive == active.Value);
+        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.TableNumber.Contains(search.Trim()));
+
+        var normalizedArea = area?.Trim();
+        if (!string.IsNullOrEmpty(normalizedArea) && !string.Equals(normalizedArea, "all", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.Equals(normalizedArea, "unassigned", StringComparison.OrdinalIgnoreCase))
+                query = query.Where(x => x.AreaId == null);
+            else if (int.TryParse(normalizedArea, out var areaId))
+                query = query.Where(x => x.AreaId == areaId);
+        }
+
+        var normalizedStatus = status?.Trim().ToLowerInvariant();
+        if (normalizedStatus is "active")
+            query = query.Where(x => x.IsActive);
+        else if (normalizedStatus is "deleted")
+            query = query.Where(x => !x.IsActive);
+        else if (normalizedStatus is "inactive" or "maintenance")
+            query = query.Where(x => x.IsActive && x.Status == RestaurantTableStatuses.Maintenance);
+        else if (normalizedStatus is "serving" or "occupied")
+            query = query.Where(x => x.IsActive && x.Status != RestaurantTableStatuses.Maintenance
+                && _db.Orders.Any(o => o.TableId == x.TableId && o.Status != OrderStatuses.Paid && o.Status != OrderStatuses.Cancelled));
+        else if (normalizedStatus is "reserved")
+            query = query.Where(x => x.IsActive && x.Status != RestaurantTableStatuses.Maintenance
+                && !_db.Orders.Any(o => o.TableId == x.TableId && o.Status != OrderStatuses.Paid && o.Status != OrderStatuses.Cancelled)
+                && _db.TableReservations.Any(r => r.TableId == x.TableId
+                    && (r.Status == TableReservationStatuses.Pending || r.Status == TableReservationStatuses.Confirmed)
+                    && r.ReservedFrom <= windowEnd));
+        else if (normalizedStatus is "empty" or "available")
+            query = query.Where(x => x.IsActive && x.Status != RestaurantTableStatuses.Maintenance
+                && !_db.Orders.Any(o => o.TableId == x.TableId && o.Status != OrderStatuses.Paid && o.Status != OrderStatuses.Cancelled)
+                && !_db.TableReservations.Any(r => r.TableId == x.TableId
+                    && (r.Status == TableReservationStatuses.Pending || r.Status == TableReservationStatuses.Confirmed)
+                    && r.ReservedFrom <= windowEnd));
+
+        var total = await query.CountAsync(ct);
+        var rows = await query.Include(x => x.Area).OrderBy(x => x.TableNumber).ThenBy(x => x.TableId).Skip(skip).Take(pageSize).ToListAsync(ct);
+        var ids = rows.Select(x => x.TableId).ToList();
+        var occupied = await LoadOccupiedTableIdsAsync(ids, ct);
+        var reservations = await LoadActiveReservationsByTableAsync(ids, ct);
+        var now = DateTime.UtcNow;
+        var items = rows.Select(x => {
+            reservations.TryGetValue(x.TableId, out var reservation);
+            var dto = Map(x);
+            dto.Status = ResolveStatus(x, occupied.Contains(x.TableId), reservation is not null);
+            if (dto.Status == RestaurantTableStatuses.Reserved && reservation is not null) dto.ActiveReservation = MapActiveReservation(reservation, now);
+            return dto;
+        }).ToList();
+
+        var activeTables = _db.RestaurantTables.AsNoTracking().Where(x => x.IsActive);
+        var inactiveCount = await activeTables.CountAsync(x => x.Status == RestaurantTableStatuses.Maintenance, ct);
+        var servingCount = await activeTables.CountAsync(x => x.Status != RestaurantTableStatuses.Maintenance
+            && _db.Orders.Any(o => o.TableId == x.TableId && o.Status != OrderStatuses.Paid && o.Status != OrderStatuses.Cancelled), ct);
+        var reservedCount = await activeTables.CountAsync(x => x.Status != RestaurantTableStatuses.Maintenance
+            && !_db.Orders.Any(o => o.TableId == x.TableId && o.Status != OrderStatuses.Paid && o.Status != OrderStatuses.Cancelled)
+            && _db.TableReservations.Any(r => r.TableId == x.TableId
+                && (r.Status == TableReservationStatuses.Pending || r.Status == TableReservationStatuses.Confirmed)
+                && r.ReservedFrom <= windowEnd), ct);
+        var activeTotal = await activeTables.CountAsync(ct);
+        var summary = new
+        {
+            empty = Math.Max(0, activeTotal - inactiveCount - servingCount - reservedCount),
+            serving = servingCount,
+            reserved = reservedCount,
+            inactive = inactiveCount
+        };
+
+        return new { items, total, page, pageSize, summary };
+    }
+
+    public async Task<object> GetPublicPageAsync(int page, int pageSize, int? areaId, string? search, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        var windowEnd = DateTime.UtcNow.AddHours(2);
+        var query = _db.RestaurantTables.AsNoTracking().Where(x => x.IsActive);
+        if (areaId.HasValue) query = query.Where(x => x.AreaId == areaId.Value);
+        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.TableNumber.Contains(search.Trim()));
+
+        var total = await query.CountAsync(ct);
+        var availableTotal = await query.Where(x => x.Status != RestaurantTableStatuses.Maintenance
+            && !_db.Orders.Any(o => o.TableId == x.TableId && o.Status != OrderStatuses.Paid && o.Status != OrderStatuses.Cancelled)
+            && !_db.TableReservations.Any(r => r.TableId == x.TableId
+                && (r.Status == TableReservationStatuses.Pending || r.Status == TableReservationStatuses.Confirmed)
+                && r.ReservedFrom <= windowEnd))
+            .CountAsync(ct);
+
+        var rows = await query.Include(x => x.Area).OrderBy(x => x.TableNumber).ThenBy(x => x.TableId).Skip(skip).Take(pageSize).ToListAsync(ct);
+        var ids = rows.Select(x => x.TableId).ToList();
+        var occupied = await LoadOccupiedTableIdsAsync(ids, ct);
+        var reservations = await LoadActiveReservationsByTableAsync(ids, ct);
+        var items = rows.Select(x =>
+        {
+            var status = ResolveStatus(x, occupied.Contains(x.TableId), reservations.ContainsKey(x.TableId));
+            return new PublicTableDto
+            {
+                TableId = x.TableId,
+                TableNumber = x.TableNumber,
+                Capacity = x.Capacity,
+                AreaId = x.AreaId,
+                AreaName = x.Area?.AreaName ?? string.Empty,
+                Status = status
+            };
+        }).ToList();
+
+        return new { items, total, availableTotal, page, pageSize };
+    }
+
     public async Task<List<RestaurantTableDto>> GetAllRestaurantTablesAsync(CancellationToken ct = default)
     {
         // Include khu vực trong cùng truy vấn bàn; vẫn chỉ thêm MỘT truy vấn cho occupied và MỘT cho reservation.

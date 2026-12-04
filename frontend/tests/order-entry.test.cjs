@@ -54,6 +54,13 @@ async function page({ search = '', savedTable, tableStatus = 'Available', active
     const auth = { getUser: () => ({ userId: 8, roles: ['Waiter'] }), hasRole: (...roles) => roles.includes('Waiter'), ready: Promise.resolve() };
     const api = { baseUrl: 'fixture', async get(route) {
         requests.push(route);
+        if (route.startsWith('/restaurant-tables/paged?')) {
+            if (hold) await hold;
+            if (failure) throw new Error('Không kết nối được máy chủ.');
+            const q = new URL(route, 'http://fixture').searchParams;
+            const match = q.get('tableId') === '3';
+            return { items: match ? [{ tableId: 3, tableNumber: '3', isActive: active, status: tableStatus }] : [], total: match ? 1 : 0 };
+        }
         if (route === '/restaurant-tables') {
             if (hold) await hold;
             if (failure) throw new Error('Không kết nối được máy chủ.');
@@ -67,7 +74,14 @@ async function page({ search = '', savedTable, tableStatus = 'Available', active
             if (historyFail) throw new Error('Không đọc được lịch sử món.');
             return result;
         }
-        if (route === '/menu') return menu ?? [{ categoryId: 1, categoryName: 'Cơm', foods: [{ foodId: 1, foodName: 'Cơm trắng', sizes: [{ sizeId: 1, sizeName: 'Vừa', sizePrice: 25000 }], toppings: [] }] }];
+        if (route.startsWith('/menu/paged?')) {
+            const source = menu ?? [{ categoryId: 1, categoryName: 'Cơm', foods: [{ foodId: 1, foodName: 'Cơm trắng', sizes: [{ sizeId: 1, sizeName: 'Vừa', sizePrice: 25000 }], toppings: [] }] }];
+            const q = new URL(route,'http://fixture').searchParams;
+            const responses = {'bo':[11,12],'dau':[16],'tra tac':[17],'bll':[11],'cchs':[13],'lths':[15],'dhcs':[16],'cc':[13],'tom me':[14],'me tom':[14],'com hai':[13]};
+            const ids = q.get('search') ? (responses[q.get('search')] || []) : null;
+            const items = source.map(c=>({...c,foods:c.foods.filter(f=>(!q.get('categoryId') || String(c.categoryId)===q.get('categoryId')) && (!ids || ids.includes(f.foodId)))}));
+            return {items,categories:source.map(c=>({...c,count:c.foods.length})),total:items.reduce((sum,c)=>sum+c.foods.length,0)};
+        }
         throw new Error('Unexpected GET ' + route);
     } };
     for (const method of ['post', 'patch', 'delete']) api[method] = async (...args) => { writes.push({ method, args }); throw new Error('Write must not run'); };
@@ -81,7 +95,7 @@ async function page({ search = '', savedTable, tableStatus = 'Available', active
     const timingSelectors = { '[data-preparation-item]': 'preparationNodes', '[data-ordered-item]': 'orderedNodes', '[data-waiting-item]': 'waitingNodes' };
     const document = { querySelector: node, querySelectorAll: selector => timingSelectors[selector] ? node('#sentOrderItems')[timingSelectors[selector]] : [], hidden: false, activeElement: null };
     class ClockDate extends Date { static now() { return time; } }
-    const context = vm.createContext({ window, document, URL, URLSearchParams, Date: ClockDate });
+    const context = vm.createContext({ window, document, URL, URLSearchParams, Date: ClockDate, clearTimeout() {}, setTimeout(fn) { fn(); return 0; } });
     for (const file of ['../js/common/order-session.js', '../js/common/preparation-timing.js', '../js/pages/order.js']) {
         vm.runInContext(fs.readFileSync(path.join(__dirname, file), 'utf8'), context);
     }
@@ -91,7 +105,7 @@ async function page({ search = '', savedTable, tableStatus = 'Available', active
         orderedTimes: () => node('#sentOrderItems').orderedNodes,
         waitingTimers: () => node('#sentOrderItems').waitingNodes,
         htmlAssignments: () => [...nodes.values()].reduce((total, element) => total + element.htmlAssignments, 0),
-        async poll() { intervals.get(5000)(); await settle(); },
+        async poll() { intervals.get(15000)(); await settle(); },
         tick(seconds = 1) { time += seconds * 1000; intervals.get(1000)(); },
         data(nextOrder, nextHistory = history) { order = nextOrder; history = nextHistory; },
         failHistory(value) { historyFail = value; },
@@ -262,7 +276,7 @@ test('Chọn bàn rõ trên URL: tải đúng bàn, giỏ trống vẫn khóa g�
         assert.match(p.node('#foodGrid').innerHTML, /Cơm trắng/);
         assert.equal(p.node('#sendKitchenButton').disabled, true);
         assert.equal(p.node('#activeOrderPanel').hidden, true);
-        assert.equal(p.requests.filter(route => route === '/menu').length, 1);
+        assert.equal(p.requests.filter(route => route.startsWith('/menu/paged?')).length, 1);
         assert.equal(p.writes.length, 0);
     }
 });
@@ -273,7 +287,7 @@ test('Vào lại mục Đặt món không tự mở bàn cũ; Chọn bàn khác 
     assert.deepEqual(p.requests, []);
     const selected = await page({ search: '?tableId=3' });
     await selected.node('#chooseTableButton').emit('click');
-    assert.equal(selected.window.location.href, 'tables.html?ui=20261112-print1');
+    assert.equal(selected.window.location.href, 'tables.html?ui=20261201-ten3');
     assert.equal(selected.writes.length, 0);
 });
 
@@ -282,7 +296,7 @@ test('Bàn không tồn tại, ngừng hoạt động hoặc bảo trì: giữ �
         const p = await page(options);
         expectEntry(p, true);
         assert.equal(p.node('#orderEntryChooseTable').textContent, 'Chọn bàn khác');
-        assert.equal(p.requests.includes('/menu'), false);
+        assert.equal(p.requests.some(route=>route.startsWith('/menu/paged?')), false);
         assert.equal(p.writes.length, 0);
     }
 });
@@ -319,7 +333,7 @@ test('Chưa chọn bàn vẫn giữ đường quay lại yêu cầu chưa xác n
     expectEntry(p, true);
     assert.equal(p.node('.pos-message').hidden, false);
     assert.equal(p.node('#pendingTableLink').hidden, false);
-    assert.equal(p.node('#pendingTableLink').href, 'order.html?tableId=9&ui=20261112-print1');
+    assert.equal(p.node('#pendingTableLink').href, 'order.html?tableId=9&ui=20261201-ten3');
     assert.deepEqual(JSON.parse(p.window.sessionStorage.getItem('restaurant.posPending')), pending);
     assert.deepEqual(p.requests, []);
     assert.equal(p.writes.length, 0);
@@ -332,45 +346,47 @@ const searchMenu = [
     { categoryId: 4, categoryName: 'Rau', foods: [[16,'Đậu hũ chiên sả']] },
     { categoryId: 5, categoryName: 'Đồ uống', foods: [[17,'Trà tắc']] }
 ].map(category => ({ ...category, foods: category.foods.map(([foodId,foodName]) => ({ foodId,foodName,sizes:[{sizeId:foodId,sizeName:'1 phần',sizePrice:65000}],toppings:[] })) }));
-function searchFoods(p, value) {
-    p.node('#foodSearchInput').emit('input', { target: { value } });
+async function searchFoods(p, value) {
+    await p.node('#foodSearchInput').emit('input', { target: { value } });
+    await settle();
     return [...p.node('#foodGrid').innerHTML.matchAll(/data-food-id="(\d+)"/g)].map(match => Number(match[1]));
 }
 
 test('Tìm món có/không dấu, chữ hoa và Unicode tổ hợp trả đúng món ngay khi nhập', async () => {
     const p = await page({ search:'?tableId=3', menu:searchMenu });
-    for (const value of ['bò', 'bo', '  BÒ  ', 'Bò'.normalize('NFD')]) assert.deepEqual(searchFoods(p,value), [11,12]);
-    for (const value of ['ĐẬU', 'dau', 'Đậu'.normalize('NFD')]) assert.deepEqual(searchFoods(p,value), [16]);
-    assert.deepEqual(searchFoods(p,'  tra    tac  '), [17]);
+    for (const value of ['bò', 'bo', '  BÒ  ', 'Bò'.normalize('NFD')]) assert.deepEqual(await searchFoods(p,value), [11,12]);
+    for (const value of ['ĐẬU', 'dau', 'Đậu'.normalize('NFD')]) assert.deepEqual(await searchFoods(p,value), [16]);
+    assert.deepEqual(await searchFoods(p,'  tra    tac  '), [17]);
 });
 
 test('Viết tắt theo chữ đầu tìm đúng món và giữ nguyên tên hiển thị', async () => {
     const p = await page({ search:'?tableId=3', menu:searchMenu });
-    for (const [value,expected] of [['bll',[11]],['CCHS',[13]],['lths',[15]],['dhcs',[16]],['cc',[13]]]) assert.deepEqual(searchFoods(p,value),expected);
-    searchFoods(p,'bll');
+    for (const [value,expected] of [['bll',[11]],['CCHS',[13]],['lths',[15]],['dhcs',[16]],['cc',[13]]]) assert.deepEqual(await searchFoods(p,value),expected);
+    await searchFoods(p,'bll');
     assert.match(p.node('#foodGrid').innerHTML, /Bò lúc lắc/);
     assert.equal(p.node('#foodCount').textContent,'1 món');
 });
 
-test('Từ khóa rời không cần đúng thứ tự, không gửi thêm API hoặc lệnh ghi', async () => {
+test('Từ khóa rời gửi query menu server và không gửi lệnh ghi', async () => {
     const p = await page({ search:'?tableId=3', menu:searchMenu });
     const requests = [...p.requests];
-    for (const value of ['tom me','me tom']) assert.deepEqual(searchFoods(p,value),[14]);
-    assert.deepEqual(searchFoods(p,'com hai'),[13]);
-    assert.deepEqual(searchFoods(p,'bo me'),[]);
-    assert.deepEqual(p.requests,requests);
+    for (const value of ['tom me','me tom']) assert.deepEqual(await searchFoods(p,value),[14]);
+    assert.deepEqual(await searchFoods(p,'com hai'),[13]);
+    assert.deepEqual(await searchFoods(p,'bo me'),[]);
+    assert.equal(p.requests.length,requests.length+4);
+    assert.ok(p.requests.slice(requests.length).every(route=>route.startsWith("/menu/paged?")));
     assert.equal(p.writes.length,0);
 });
 
 test('Tìm kiếm giữ phạm vi danh mục; xóa từ khóa trả lại danh sách và trường hợp rỗng có hướng dẫn', async () => {
     const p = await page({ search:'?tableId=3', menu:searchMenu });
     p.node('#categoryList').emit('click',{target:{closest:()=>({dataset:{categoryId:'1'}})}});
-    assert.deepEqual(searchFoods(p,'cchs'),[]);
+    assert.deepEqual(await searchFoods(p,'cchs'),[]);
     assert.match(p.node('#foodGrid').innerHTML,/Tất cả danh mục/);
-    assert.deepEqual(searchFoods(p,''),[11,12,14]);
+    assert.deepEqual(await searchFoods(p,''),[11,12,14]);
     p.node('#categoryList').emit('click',{target:{closest:()=>({dataset:{categoryId:'all'}})}});
-    assert.deepEqual(searchFoods(p,'   '),[11,12,14,13,15,16,17]);
-    assert.deepEqual(searchFoods(p,'khongco'),[]);
+    assert.deepEqual(await searchFoods(p,'   '),[11,12,14,13,15,16,17]);
+    assert.deepEqual(await searchFoods(p,'khongco'),[]);
     assert.equal(p.node('#foodCount').textContent,'0 món');
 });
 

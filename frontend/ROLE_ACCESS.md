@@ -431,3 +431,10 @@ lịch sử vẫn giữ để đối chiếu. Source đang ở local nhánh `don
   `hkdn/Restaurant-UXUI-Audit/reports/stitch-structural-redesign-2026-11-12.md`.
   Không đưa prototype `docs/design/`, `figma-plugin/` hoặc file local
   `BACKEND_CHANGES_FOR_FRONTEND.md` vào phạm vi frontend này.
+
+
+## Cập nhật phân trang ngày 01/12/2026
+
+Đã bổ sung phân trang và tìm/lọc có giới hạn cho các danh sách quản trị, menu POS/QR/công khai, Bếp, lịch sử ca và đặt bàn. Dùng pager chung trong `service-workspace.css`; giữ font Sahara và policy hiện có. API đọc mới giữ endpoint cũ, không thay schema/package. Lookup và tổng nghiệp vụ phải độc lập trang, đặc biệt Admin cuối cùng, khóa đơn vị, đơn mở QR và cảnh báo Pending toàn Bếp.
+
+Báo cáo triển khai, route/file, bằng chứng dữ liệu thật, kết quả test và checklist còn lại: [kế hoạch và nghiệm thu](../docs/plans/frontend-ui-ux-audit-upgrade-plan.md#13-triển-khai-và-kiểm-chứng-sau-khi-người-dùng-đăng-nhập--01122026). Các con số test lịch sử ở trên không đại diện phiên bản hiện tại. Chưa nghiệm thu toàn bộ role/responsive/tải lớn hoặc thao tác ghi trên DB thật.

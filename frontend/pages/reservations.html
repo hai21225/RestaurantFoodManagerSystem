@@ -7,13 +7,13 @@
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261112-stitch-layout3">
-    <link rel="stylesheet" href="../css/pages/v2-customer.css?v=20261117-v2fix1">
-    <script src="../js/common/auth.js?v=20261117-v2fix1" defer></script>
-    <script src="../js/common/api.js?v=20261117-v2fix1" defer></script>
-    <script src="../js/common/navigation.js?v=20261112-service-nav10" defer></script>
-    <script src="../js/common/realtime.js?v=20261117-v2fix1" defer></script>
-    <script src="../js/pages/reservations.js?v=20261117-v2fix1" defer></script>
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
+    <link rel="stylesheet" href="../css/pages/v2-customer.css?v=20261201-ui1">
+    <script src="../js/common/auth.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/api.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/navigation.js?v=20261201-ten3" defer></script>
+    <script src="../js/common/realtime.js?v=20261201-ten3" defer></script>
+    <script src="../js/pages/reservations.js?v=20261201-ten3" defer></script>
 </head>
 <body class="service-workspace service-workspace--reservations">
     <div class="app-shell">
@@ -90,7 +90,7 @@
                                 </div>
                                 <button id="refreshMyBtn" class="secondary-action" type="button">Làm mới</button>
                             </div>
-                            <div id="myReservationsList" class="v2-card-list"></div>
+                            <label class="v2-field">Lịch đặt<select id="myReservationScope"><option value="all">Tất cả lịch sử</option><option value="upcoming">Lịch sắp tới</option></select></label><nav class="list-pagination" aria-label="Phân trang lịch đặt"><button id="myReservationPrev" type="button" class="secondary-action">Trang trước</button><span id="myReservationPage" role="status"></span><button id="myReservationNext" type="button" class="secondary-action">Trang sau</button></nav><div id="myReservationsList" class="v2-card-list data-list-container" tabindex="0" role="region" aria-label="Lịch đặt của tôi"></div>
                         </section>
 
                         <aside class="panel" aria-labelledby="bookingFormHeading">
@@ -158,7 +158,7 @@
 
                     <div class="v2-form-grid" style="margin-bottom: 14px;">
                         <div class="v2-field">
-                            <label for="filterDate">Ngày đặt</label>
+                            <label for="reservationSearch">Tên hoặc điện thoại khách</label><input id="reservationSearch" type="search" placeholder="Tìm khách đặt bàn"><label for="filterDate">Ngày đặt</label>
                             <input id="filterDate" type="date">
                         </div>
                         <div class="v2-field">
@@ -175,7 +175,7 @@
                         </div>
                     </div>
 
-                    <div id="staffReservationsList" class="v2-card-list"></div>
+                    <nav class="list-pagination" aria-label="Phân trang lịch đặt"><button id="staffReservationPrev" type="button" class="secondary-action">Trang trước</button><span id="staffReservationPage" role="status"></span><button id="staffReservationNext" type="button" class="secondary-action">Trang sau</button></nav><div id="staffReservationsList" class="v2-card-list data-list-container" tabindex="0" role="region" aria-label="Danh sách lịch đặt"></div>
                 </section>
             </main>
         </div>

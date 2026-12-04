@@ -1,5 +1,7 @@
 # Bàn giao frontend Sahara — bố cục Stitch, 12/11/2026
 
+> Tiếp tục phiên mới: đọc [bàn giao frontend hiện tại](../docs/FRONTEND_HANDOFF.md) trước. Mặc định hiện tại 10 mục/trang; đã sửa xong 4 lỗi test frontend tồn đọng (383/383 test đạt), bổ sung phân trang Chọn bàn, Tổng quan, Thực đơn công khai và tối ưu luồng ngầm/lookup POS, Thu ngân, Tiện ích đơn, Món ăn, Công thức, Nhập hàng.
+
 Tài liệu này mô tả **phiên bản cấu trúc mới nhất trên nhánh `dong`**.
 Các ghi chú pilot và lượt đổi màu trước đó trong `ROLE_ACCESS.md` là lịch sử; dùng tài liệu
 này để xác định bố cục, font, phiên bản cache và kết quả kiểm tra hiện tại.
@@ -330,3 +332,24 @@ Session nghiệp vụ/DTO/route không phải nơi sửa bố cục này.
   thông tin còn lại kể cả footer 11pt. Đã kiểm tra mọi phần tử trên hai tờ thật
   ở tám cấu hình, không tràn ngang. Không đổi nội dung/API hoặc in máy thật.
   Chi tiết ở bàn giao Bếp mục 12; ảnh/log ngoài repo trong thư mục `even-sizes/`.
+## Cập nhật phân trang ngày 01/12/2026
+
+Đã bổ sung phân trang và tìm/lọc có giới hạn cho các danh sách quản trị, menu POS/QR/công khai, Bếp, lịch sử ca và đặt bàn. Dùng pager chung trong `service-workspace.css`; giữ font Sahara và policy hiện có. API đọc mới giữ endpoint cũ, không thay schema/package. Lookup và tổng nghiệp vụ phải độc lập trang, đặc biệt Admin cuối cùng, khóa đơn vị, đơn mở QR và cảnh báo Pending toàn Bếp.
+
+Báo cáo triển khai, route/file, bằng chứng dữ liệu thật, kết quả test và checklist còn lại: [kế hoạch và nghiệm thu](../docs/plans/frontend-ui-ux-audit-upgrade-plan.md#13-triển-khai-và-kiểm-chứng-sau-khi-người-dùng-đăng-nhập--01122026). Các con số test lịch sử ở trên không đại diện phiên bản hiện tại. Chưa nghiệm thu toàn bộ role/responsive/tải lớn hoặc thao tác ghi trên DB thật.
+
+
+### Container danh sách — 01/12/2026
+
+Các vùng danh sách/bảng dùng `data-list-container`/`data-table-container` trong CSS chung, có role/nhãn/tabindex, max-height theo viewport và cuộn riêng. Giữ filter, summary và pager bên ngoài; table header desktop sticky. Menu grid giữ chiều cao nội dung từng thẻ. Không dùng container để thay phân trang API. Bằng chứng dữ liệu thật và phạm vi: mục 15 trong báo cáo `docs/plans/frontend-ui-ux-audit-upgrade-plan.md`.
+
+
+### Phân trang quản trị, màn vận hành/công khai, lookup và sửa test — 01/12/2026
+
+Mặc định mới là **10 mục/trang** cho các danh sách có phân trang, kể cả menu/Bếp/phiếu thu. Thông tin bàn, Khu vực bàn, Kích cỡ và Topping của món dùng API paged tại DB; pager vẫn hiển thị khi chỉ có một trang. Các nhật ký 20 mục phía trên là lịch sử. Tên hiển thị thống nhất: **trợ lí AI donghai**.
+
+Đợt cập nhật tiếp theo ngày 01/12/2026 (cache version `20261201-ten2`):
+- Sửa xong 4 lỗi test tồn đọng (`management-view.test.cjs`, `v2-features.test.cjs`).
+- Bổ sung phân trang 10 mục/trang cho Chọn bàn (`tables.html`), sơ đồ bàn Tổng quan (`index.html`), Bàn trống & Khuyến mãi công khai (`public-menu.html`) qua `/api/restaurant-tables/paged` (mở rộng cho `PosOrCashier` có guard `active=true` cho non-Admin), `/api/public/tables/paged` và `/api/public/promotions/paged`.
+- Tối ưu luồng ngầm POS (`OrderSession`), Thu ngân (`PaymentSession`), Tiện ích đơn (`OrderExtrasSession`) dùng truy vấn mục tiêu `status=open` và đọc bàn theo `tableId` thay vì vét lịch sử hoặc tải toàn mảng; bổ sung ô tìm kiếm lookup 10 mục cho Thêm kích cỡ (`foods.js`), Công thức (`recipes.js` / `catalog-session.js`) và Phiếu nhập (`purchases.js` / `warehouse-session.js`).
+- Kiểm tra: **383/383 test frontend đạt** (27 file), `76/76` JS/CJS qua `node --check`, `22/22` HTML (`304` local refs) không trùng ID/thiếu file, backend build thành công và **105/105 test backend liên quan đạt**.

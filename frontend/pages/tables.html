@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
     <link rel="stylesheet" href="../css/pages/tables.css?v=20261110-tables-clean">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261112-stitch-layout3">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
     <style>
         .tables-summary { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
         .restaurant-table-card.status-reserved { background: #fff7e6; border-color: #f59e0b; }
@@ -86,7 +86,8 @@
                     </div>
 
                             <p id="tableListNotice" class="ui-message" role="status"></p>
-                            <div class="restaurant-map" id="restaurantMap"></div>
+                            <nav class="list-pagination" aria-label="Phân trang sơ đồ bàn"><button class="secondary-action" type="button" id="tablesPrev">Trang trước</button><span id="tablesPage" role="status"></span><button class="secondary-action" type="button" id="tablesNext">Trang sau</button></nav>
+                            <div class="restaurant-map data-list-container" id="restaurantMap" tabindex="0" role="region" aria-label="Sơ đồ các bàn"></div>
                         </section>
 
                         <aside class="panel table-detail" aria-labelledby="table-detail-title">
@@ -155,12 +156,12 @@
         </div>
     </dialog>
 
-    <script src="../js/common/auth.js?v=20261117-v2fix1"></script>
-    <script src="../js/common/api.js?v=20261117-v2fix1"></script>
-    <script src="../js/common/realtime.js"></script>
-    <script src="../js/common/navigation.js?v=20261112-service-nav10"></script>
-    <script src="../js/common/dialogs.js"></script>
-    <script src="../js/data/tables.data.js?v=20261117-res-sync1"></script>
-    <script src="../js/pages/tables.js?v=20261117-res-sync1"></script>
+    <script src="../js/common/auth.js?v=20261201-ten3"></script>
+    <script src="../js/common/api.js?v=20261201-ten3"></script>
+    <script src="../js/common/realtime.js?v=20261201-ten3"></script>
+    <script src="../js/common/navigation.js?v=20261201-ten3"></script>
+    <script src="../js/common/dialogs.js?v=20261201-ten3"></script>
+    <script src="../js/data/tables.data.js?v=20261201-ten3"></script>
+    <script src="../js/pages/tables.js?v=20261201-ten3"></script>
 </body>
 </html>

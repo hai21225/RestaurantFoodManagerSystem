@@ -7,6 +7,17 @@ public class ToppingService
     private readonly AppDbContext _db;
     private readonly IHubContext<RestaurantHub>? _hub;
 
+    public async Task<object> GetPageAsync(int page, int pageSize, string? search, bool? active, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        var query = _db.Toppings.AsNoTracking();
+        if (active.HasValue) query = query.Where(x => x.IsActive == active.Value);
+        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.ToppingName.Contains(search.Trim()));
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(x => x.ToppingName).ThenBy(x => x.ToppingId).Skip(skip).Take(pageSize).ToListAsync(ct);
+        return new { items = rows.Select(x => MapToDto(x)), total, page, pageSize };
+    }
+
     public ToppingService(AppDbContext db, IHubContext<RestaurantHub>? hub = null)
     {
         _db = db;

@@ -107,7 +107,7 @@
         if (!item.dataset.page) return;
         const target = new URL(item.dataset.page, location.href);
         if (/\/(index|pages\/(tables|reservations|qr-order|public-menu|order|order-tools|kitchen|payment|foods|inventory|purchases|recipes|administration|employees|customers|roles|account|reports))\.html$/.test(target.pathname)) {
-            target.searchParams.set("ui", "20261112-print1");
+            target.searchParams.set("ui", "20261201-ten3");
             item.dataset.page = target.href;
         }
     });

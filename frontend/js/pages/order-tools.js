@@ -1,6 +1,6 @@
 (function () {
     const auth = window.restaurantAuth, { snapshot } = window.restaurantAdmin;
-    const session = new window.restaurantOrderExtras.OrderExtrasSession({ api: window.restaurantApi, auth, storage: sessionStorage, orderId: new URL(location.href).searchParams.get("orderId") });
+    const session = new window.restaurantOrderExtras.OrderExtrasSession({ api: window.restaurantApi, auth, storage: sessionStorage, orderId: new URL(location.href).searchParams.get("orderId"), paged: true });
     const $ = (id) => document.getElementById(id);
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const money = (v) => `${Number(v).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} đ`;
@@ -17,7 +17,7 @@
             expected = snapshot(o); $("billNote").value = o.note || "";
             $("moveTable").innerHTML = '<option value="">Chọn bàn trống</option>' + session.tables.filter((t) => t.isActive && t.status === "Available" && t.tableId !== o.tableId).map((t) => `<option value="${t.tableId}">Bàn ${esc(t.tableNumber)} · ${esc(t.areaName || "Chưa phân khu")} · ${t.capacity} chỗ</option>`).join("");
             $("promotionList").innerHTML = session.promotions.filter((p) => p.isActive).map((p) => `<option value="${p.id}" label="${esc(`${p.name} · ${p.discountType === "Percent" ? `${p.discountValue}%` : money(p.discountValue)} · ${String(p.startAt).slice(0, 10)}–${String(p.endAt).slice(0, 10)}`)}"></option>`).join("");
-            $("backToOrder").href = `order.html?tableId=${o.tableId}&ui=20261112-print1`;
+            $("backToOrder").href = `order.html?tableId=${o.tableId}&ui=20261201-ten3`;
             $("goToPayment").href = `payment.html?orderId=${o.orderId}`;
         }
         $("promotionHint").textContent = "Chọn mã từ danh sách khuyến mãi đang hiệu lực. Hệ thống kiểm tra thời hạn, phạm vi và điều kiện đơn rồi cập nhật số tiền.";

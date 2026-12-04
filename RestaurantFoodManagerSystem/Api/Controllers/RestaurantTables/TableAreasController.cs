@@ -9,6 +9,12 @@ public sealed class TableAreasController : ControllerBase
 
     public TableAreasController(TableAreaService service) => _service = service;
 
+    [Authorize(Policy = AuthPolicies.AdminOnly)]
+    [HttpGet("paged")]
+    public Task<object> Page(CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] string? search = null, [FromQuery] bool? active = null) =>
+        _service.GetPageAsync(page, pageSize, search, active, ct);
+
     // GET /api/table-areas
     // GET /api/table-areas?includeInactive=true
     [Authorize(Policy = AuthPolicies.PosOrCashier)]

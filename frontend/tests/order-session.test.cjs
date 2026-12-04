@@ -247,3 +247,33 @@ test('đã nhận ACK nhưng đơn chuyển bàn: xác nhận kết quả, khôn
     assert.equal(b.session.loaded, false);
     assert.equal(b.session.pending, null);
 });
+
+test('paged POS dùng truy vấn mục tiêu status=open và /restaurant-tables/paged theo tableId', async () => {
+    const requests = [];
+    const auth = { getUser: () => ({ userId: 8 }), hasRole: (...allowed) => allowed.includes('Waiter') };
+    let openTotal = 1;
+    const api = {
+        get: async (url) => {
+            requests.push(url);
+            if (url === '/restaurant-tables/paged?tableId=3&page=1&pageSize=1') {
+                return { items: [{ tableId: 3, tableNumber: '3', isActive: true, status: 'Occupied' }], total: 1 };
+            }
+            if (url === '/orders?tableId=3&status=open&page=1&pageSize=2') {
+                return { items: openTotal > 1 ? [order(), { ...order(), orderId: 43 }] : [order()], total: openTotal };
+            }
+            if (url === '/orders/42') return order();
+            throw new Error('Unexpected GET ' + url);
+        }
+    };
+    const session = new OrderSession({ tableId: 3, api, auth, storage: storage(), paged: true });
+    await session.refresh();
+    assert.equal(session.order.orderId, 42);
+    assert.deepEqual(requests, [
+        '/restaurant-tables/paged?tableId=3&page=1&pageSize=1',
+        '/orders?tableId=3&status=open&page=1&pageSize=2',
+        '/orders/42'
+    ]);
+    openTotal = 2;
+    const dup = new OrderSession({ tableId: 3, api, auth, storage: storage(), paged: true });
+    await assert.rejects(dup.refresh(), /nhiều đơn/);
+});

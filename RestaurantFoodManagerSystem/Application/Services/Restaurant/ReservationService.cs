@@ -117,6 +117,25 @@ public sealed class ReservationService
         return response;
     }
 
+    public async Task<PagedResponse<ReservationResponse>> GetPageAsync(ReservationListQuery filters, int page, int pageSize,
+        string? search, bool mine, bool upcoming, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        if (mine && _currentUser.UserId is null) throw new UnauthorizedAccessException("Authenticated customer is required");
+        var query = _db.TableReservations.AsNoTracking();
+        if (mine) query = query.Where(r => r.CustomerUserId == _currentUser.UserId);
+        if (filters.TableId.HasValue) query = query.Where(r => r.TableId == filters.TableId);
+        if (!string.IsNullOrWhiteSpace(filters.Status)) { var status = filters.Status.Trim(); query = query.Where(r => r.Status == status); }
+        if (filters.Date.HasValue) { var day = VietnamTime.Resolve("day", filters.Date); query = query.Where(r => r.ReservedFrom >= day.FromUtc && r.ReservedFrom < day.ToUtc); }
+        if (upcoming) { var now = DateTime.UtcNow; query = query.Where(r => r.ReservedTo >= now && (r.Status == "Pending" || r.Status == "Confirmed")); }
+        if (!string.IsNullOrWhiteSpace(search)) { var term = search.Trim().ToLower(); query = query.Where(r => r.CustomerName.ToLower().Contains(term) || r.CustomerPhone.Contains(term)); }
+        var total = await query.CountAsync(ct);
+        var rows = await (from r in query join t in _db.RestaurantTables.AsNoTracking() on r.TableId equals t.TableId into tables
+                          from t in tables.DefaultIfEmpty() orderby r.ReservedFrom descending, r.ReservationId descending
+                          select new { reservation = r, tableNumber = t != null ? t.TableNumber : null }).Skip(skip).Take(pageSize).ToListAsync(ct);
+        return new() { Page = page, PageSize = pageSize, Total = total, Items = rows.Select(x => ReservationResponse.From(x.reservation, x.tableNumber)).ToList() };
+    }
+
     public async Task<List<ReservationResponse>> GetMyAsync(CancellationToken ct)
     {
         if (_currentUser.UserId is not int userId)

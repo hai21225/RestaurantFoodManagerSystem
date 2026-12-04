@@ -16,6 +16,12 @@ public class UsersController : ControllerBase
         _currentUser = currentUser;
     }
 
+    [Authorize(Policy = AuthPolicies.AdminOnly)]
+    [HttpGet("paged")]
+    public async Task<IActionResult> GetPage(int page = 1, int pageSize = 10, string? userType = null,
+        string? role = null, bool? isActive = null, string? search = null, CancellationToken ct = default) =>
+        Ok(await _userService.GetPageAsync(page, pageSize, userType, role, isActive, search, ct));
+
     // GET: /api/users/me  profile for own user
     [Authorize(Policy = AuthPolicies.Authenticated)]
     [HttpGet("me")]

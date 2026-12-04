@@ -11,6 +11,17 @@ public sealed class TableAreaService
 
     public TableAreaService(AppDbContext db) => _db = db;
 
+    public async Task<object> GetPageAsync(int page, int pageSize, string? search, bool? active, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        var query = _db.TableAreas.AsNoTracking();
+        if (active.HasValue) query = query.Where(x => x.IsActive == active.Value);
+        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.AreaName.Contains(search.Trim()));
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(x => x.DisplayOrder).ThenBy(x => x.AreaName).ThenBy(x => x.AreaId).Skip(skip).Take(pageSize).ToListAsync(ct);
+        return new { items = rows.Select(TableAreaResponse.From), total, page, pageSize };
+    }
+
     public Task<List<TableAreaResponse>> GetAllAsync(
         bool includeInactive = false,
         CancellationToken ct = default)

@@ -24,6 +24,7 @@
             if (params.get("includeInactive") === "true") return false;
             return route === "/setup/status"
                 || route === "/menu"
+                || route === "/menu/paged"
                 || route === "/foods"
                 || /^\/foods\/\d+$/.test(route)
                 || route === "/categories"

@@ -41,13 +41,16 @@ async function page({ empty = true, failQueue = false, failLedger = false, hold 
             if (server.holdLedger) await server.holdLedger;
             if (server.failLedger) throw Object.assign(new Error('Máy chủ gặp lỗi.'), { status: 503 });
             const query = new URL('http://fixture' + route).searchParams;
-            return { items: server.empty ? [] : [copy(payment)], total: server.empty ? 0 : 25, page: Number(query.get('page')), pageSize: 20 };
+            return { items: server.empty ? [] : [copy(payment)], total: server.empty ? 0 : 25, page: Number(query.get('page')), pageSize: 10 };
         }
-        if (route === '/restaurant-tables' || route.startsWith('/orders?')) {
+        if (route.startsWith('/restaurant-tables/paged?')) {
+            return { items: [{ tableId: 3, tableNumber: '3', status: 'Occupied' }], total: 1 };
+        }
+        if (route === '/restaurant-tables' || (route.startsWith('/orders?') || route.startsWith('/orders/queue?'))) {
             if (server.failQueue) throw Object.assign(new Error('Máy chủ gặp lỗi.'), { status: 503 });
             if (route === '/restaurant-tables') return [{ tableId: 3, tableNumber: '3', status: 'Occupied' }];
-            const selected = new URL('http://fixture' + route).searchParams.get('status') === 'Ready';
-            return { items: !server.empty && selected ? [copy(order)] : [], total: !server.empty && selected ? 1 : 0 };
+            const selected = route.startsWith('/orders/queue?') || new URL('http://fixture' + route).searchParams.get('status') === 'Ready';
+            return { items: !server.empty && selected ? [copy(order)] : [], total: !server.empty && selected ? 1 : 0, readyTotal: server.empty ? 0 : 1, kitchenTotal: 0 };
         }
         if (route === '/cashier-shifts/current') throw Object.assign(new Error('No open shift'), { status: 404 });
         if (route.startsWith('/payments/order/')) return [];
@@ -158,7 +161,7 @@ test('failed refresh retains prior rows as stale/read-only and does not unlock c
 
 test('ledger-only filtering/paging errors keep queue valid; retry can recover without queue requests', async () => {
     const p = await page({ empty: false });
-    const queueCalls = () => p.calls.filter(route => route === '/restaurant-tables' || route.startsWith('/orders?')).length;
+    const queueCalls = () => p.calls.filter(route => route === '/restaurant-tables' || (route.startsWith('/orders?') || route.startsWith('/orders/queue?'))).length;
     const before = queueCalls();
     p.server.failLedger = true;
     p.node('paymentFilters').fields = { status: 'Paid' };

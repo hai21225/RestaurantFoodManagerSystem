@@ -5,6 +5,17 @@ public class CategoryService
 {
     private readonly AppDbContext _db;
 
+    public async Task<object> GetPageAsync(int page, int pageSize, string? search, bool? active, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        var query = _db.Categories.AsNoTracking();
+        if (active.HasValue) query = query.Where(x => x.IsActive == active.Value);
+        if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.CategoryName.Contains(search.Trim()));
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(x => x.CategoryName).ThenBy(x => x.CategoryId).Skip(skip).Take(pageSize).ToListAsync(ct);
+        return new { items = rows.Select(x => new CategoryDTO { Id = x.CategoryId, Name = x.CategoryName, Description = x.CategoryDescription, DisplayOrder = x.DisplayOrder, IsActive = x.IsActive }), total, page, pageSize };
+    }
+
     public CategoryService(AppDbContext db)
     {
         _db = db;

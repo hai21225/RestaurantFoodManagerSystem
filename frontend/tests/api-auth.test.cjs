@@ -32,7 +32,7 @@ async function browser({ url = 'http://localhost:5500/pages/tables.html', token 
         currentScript: { src: 'http://localhost:5500/js/common/auth.js' }, body: { appendChild() {} },
         createElement: () => ({ click() { downloads.push({ name: this.download, url: this.href }); }, remove() {} })
     };
-    const context = vm.createContext({ window, document, URL: BrowserUrl, Headers, Response, CustomEvent,
+    const context = vm.createContext({ window, document, URL: BrowserUrl, URLSearchParams, Headers, Response, CustomEvent,
         fetch: async (url, options) => { requests.push({ url, ...options }); return handler(url, options); }
     });
     for (const file of ['auth.js', 'api.js']) {

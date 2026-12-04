@@ -24,9 +24,10 @@
     }
     const finite = (value) => typeof value === "number" && Number.isFinite(value);
     class ReportingSession {
-        constructor({ api, auth }) {
-            this.api = api; this.auth = auth;
+        constructor({ api, auth, paged = false }) {
+            this.api = api; this.auth = auth; this.paged = paged;
             this.summary = null; this.tables = []; this.tableError = "";
+            this.tablePage = 1; this.tableTotal = 0; this.tablesLoading = false; this.tablesVersion = 0;
             this.dashboardLoading = false; this.dashboardVersion = 0;
             this.report = null; this.applied = null; this.loadedAt = null;
             this.revenueLoading = false; this.revenueVersion = 0; this.exporting = false;
@@ -44,9 +45,11 @@
         async loadDashboard() {
             this.assertAccess();
             const version = ++this.dashboardVersion;
-            this.dashboardLoading = true; this.summary = null; this.tables = []; this.tableError = "";
+            const tableVersion = ++this.tablesVersion;
+            this.dashboardLoading = true; this.tablesLoading = this.paged; this.summary = null; this.tables = []; this.tableError = "";
             try {
-                const [summary, tables] = await Promise.allSettled([this.api.get("/reports/dashboard"), this.api.get("/restaurant-tables")]);
+                const tablePath = this.paged ? `/restaurant-tables/paged?page=${this.tablePage}&pageSize=10` : "/restaurant-tables";
+                const [summary, tables] = await Promise.allSettled([this.api.get("/reports/dashboard"), this.api.get(tablePath)]);
                 if (version !== this.dashboardVersion) return null;
                 if (summary.status === "rejected") throw summary.reason;
                 const data = summary.value;
@@ -55,10 +58,70 @@
                         data.tables.total, data.tables.available, data.tables.occupied, data.tables.maintenance,
                         data.kitchen.open, data.kitchen.pending, data.kitchen.preparing, data.kitchen.ready].every(finite)) throw fail("Dữ liệu tổng quan chưa đầy đủ. Hãy làm mới.", 502);
                 this.summary = data;
-                if (tables.status === "fulfilled" && Array.isArray(tables.value)) this.tables = tables.value;
-                else this.tableError = tables.status === "rejected" ? tables.reason.message : "Không đọc được danh sách bàn.";
+                if (tableVersion === this.tablesVersion) {
+                    if (tables.status === "fulfilled") {
+                        const payload = tables.value;
+                        if (this.paged) {
+                            if (Array.isArray(payload?.items) && Number.isInteger(payload.total)) {
+                                this.tableTotal = payload.total;
+                                const last = Math.max(1, Math.ceil(payload.total / 10));
+                                if (!payload.items.length && this.tablePage > last) {
+                                    this.tablePage = last;
+                                    this.tablesLoading = false;
+                                    await this.loadDashboardTables(last);
+                                } else {
+                                    this.tables = payload.items;
+                                }
+                            } else {
+                                this.tableError = "Không đọc được trang danh sách bàn.";
+                            }
+                        } else if (Array.isArray(payload)) {
+                            this.tables = payload;
+                            this.tableTotal = payload.length;
+                        } else {
+                            this.tableError = "Không đọc được danh sách bàn.";
+                        }
+                    } else {
+                        this.tableError = tables.reason.message || "Không đọc được danh sách bàn.";
+                    }
+                }
                 return data;
-            } finally { if (version === this.dashboardVersion) this.dashboardLoading = false; }
+            } finally {
+                if (version === this.dashboardVersion) this.dashboardLoading = false;
+                if (tableVersion === this.tablesVersion) this.tablesLoading = false;
+            }
+        }
+        async loadDashboardTables(page = this.tablePage) {
+            this.assertAccess();
+            const targetPage = Math.max(1, Number(page) || 1);
+            const version = ++this.tablesVersion;
+            this.tablesLoading = true; this.tableError = "";
+            try {
+                const payload = await this.api.get(this.paged ? `/restaurant-tables/paged?page=${targetPage}&pageSize=10` : "/restaurant-tables");
+                if (version !== this.tablesVersion) return null;
+                if (this.paged) {
+                    if (!Array.isArray(payload?.items) || !Number.isInteger(payload.total)) throw fail("Không đọc được trang danh sách bàn.", 502);
+                    const last = Math.max(1, Math.ceil(payload.total / 10));
+                    if (!payload.items.length && targetPage > last) {
+                        this.tablePage = last;
+                        return this.loadDashboardTables(last);
+                    }
+                    this.tablePage = targetPage;
+                    this.tableTotal = payload.total;
+                    this.tables = payload.items;
+                } else {
+                    if (!Array.isArray(payload)) throw fail("Không đọc được danh sách bàn.", 502);
+                    this.tablePage = 1;
+                    this.tableTotal = payload.length;
+                    this.tables = payload;
+                }
+                return this.tables;
+            } catch (error) {
+                if (version === this.tablesVersion) { this.tableError = error.message || "Không đọc được danh sách bàn."; this.tables = []; }
+                throw error;
+            } finally {
+                if (version === this.tablesVersion) this.tablesLoading = false;
+            }
         }
         async loadRevenue(input = {}) {
             this.assertAccess();
@@ -109,13 +172,13 @@
             } catch (error) { if (version !== this.topDishesVersion) return null; throw error; }
             finally { if (version === this.topDishesVersion) this.topDishesLoading = false; }
         }
-        async loadProfitability(input = {}) {
+        async loadProfitability(input = {}, page = 1) {
             this.assertAccess();
             if (this.exporting) throw fail("Chờ xuất CSV xong trước khi đổi kỳ báo cáo.", 409);
             const query = queryOf(input), version = ++this.profitabilityVersion;
             this.profitabilityLoading = true; this.profitability = null; this.profitabilityApplied = null;
             try {
-                const data = await this.api.get(`/reports/profitability?${queryString(query)}`);
+                const data = await this.api.get(this.paged ? `/reports/profitability/paged?${queryString(query)}&page=${page}&pageSize=10` : `/reports/profitability?${queryString(query)}`);
                 if (version !== this.profitabilityVersion) return null;
                 if (!data || !Array.isArray(data.items)
                     || ![data.totalRevenue, data.totalCogs, data.totalGrossProfit, data.grossMarginPct, data.missingRecipeOrCostCount].every(finite))

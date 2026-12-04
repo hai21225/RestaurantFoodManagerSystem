@@ -18,6 +18,35 @@ public sealed class InventoryService
     public Task<List<Inventory>> GetAllAsync(CancellationToken ct) =>
         _db.Inventories.AsNoTracking().OrderBy(x => x.IngredientId).ToListAsync(ct);
 
+    public async Task<object> GetPageAsync(int page, int pageSize, string? search, string view, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        if (view is not ("all" or "low" or "Spoiled" or "OutOfStock")) throw new ArgumentException("Bộ lọc tồn kho không hợp lệ.");
+        var all = from stock in _db.Inventories.AsNoTracking()
+                  join ingredient in _db.Ingredients.AsNoTracking() on stock.IngredientId equals ingredient.IngredientId
+                  select new { stock, ingredient };
+        var alerts = all.Where(x => x.ingredient.IsActive && (x.stock.Quanlity <= x.ingredient.MinimumStock || x.ingredient.StockStatus != IngredientStockStatuses.Available));
+        var summary = new { total = await all.CountAsync(ct), low = await alerts.CountAsync(ct),
+            spoiled = await alerts.CountAsync(x => x.ingredient.StockStatus == IngredientStockStatuses.Spoiled, ct),
+            empty = await alerts.CountAsync(x => x.stock.Quanlity <= 0, ct) };
+        var query = view == "low" ? alerts : all;
+        if (view is "Spoiled" or "OutOfStock") query = query.Where(x => x.ingredient.IsActive && x.ingredient.StockStatus == view);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            var id = int.TryParse(term.TrimStart('#'), out var parsed) ? parsed : 0;
+            query = query.Where(x => x.ingredient.Name.ToLower().Contains(term) || x.ingredient.IngredientId == id);
+        }
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderBy(x => x.ingredient.Name).ThenBy(x => x.stock.IngredientId).Skip(skip).Take(pageSize).ToListAsync(ct);
+        var items = rows.Select(x => new { stock = InventoryResponse.From(x.stock), ingredient = IngredientResponse.From(x.ingredient),
+            alert = x.ingredient.IsActive && (x.stock.Quanlity <= x.ingredient.MinimumStock || x.ingredient.StockStatus != IngredientStockStatuses.Available)
+                ? new LowStockItemResponse { IngredientId = x.ingredient.IngredientId, IngredientName = x.ingredient.Name, Unit = x.ingredient.Unit,
+                    Quanlity = x.stock.Quanlity, MinimumStock = x.ingredient.MinimumStock, Shortage = Math.Max(0, x.ingredient.MinimumStock - x.stock.Quanlity),
+                    IsOutOfStock = x.stock.Quanlity <= 0, StockStatus = x.ingredient.StockStatus } : null });
+        return new { page, pageSize, total, items, summary };
+    }
+
     public async Task<bool> AdjustAsync(int ingredientId, InventoryAdjustmentRequest r, CancellationToken ct)
     {
         // Defect #4: đọc/kiểm tra/ghi tồn kho phải nằm trong cùng transaction Serializable.

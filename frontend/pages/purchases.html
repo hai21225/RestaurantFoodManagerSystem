@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="../css/pages/management.css">
     <link rel="stylesheet" href="../css/pages/purchases.css">
     <link rel="stylesheet" href="../css/pages/warehouse.css?v=20261101-f6">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261112-stitch-layout3">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
     <link rel="stylesheet" href="../css/pages/warehouse-sahara.css?v=20261112-stitch-layout3">
 </head>
 <body class="warehouse-page service-workspace warehouse-sahara service-workspace--purchases">
@@ -65,7 +65,8 @@
                         <label class="field"><span class="field-label">Tháng tạo phiếu</span><input id="purchaseMonth" type="month"></label>
                     </div>
                             <div class="purchase-list-heading" aria-hidden="true"><span>Phiếu / Nhà cung cấp</span><span>Trạng thái</span><span>Tổng phiếu</span><span></span></div>
-                            <div id="purchaseList" class="empty-workspace"><div><strong>Đang tải phiếu nhập</strong></div></div>
+                            <div id="purchaseList" class="empty-workspace data-list-container" tabindex="0" role="region" aria-label="Danh sách phiếu nhập"><div><strong>Đang tải phiếu nhập</strong></div></div>
+                            <nav class="list-pagination" aria-label="Phân trang phiếu nhập"><button id="purchasePrev" type="button" class="secondary-action">Trang trước</button><span id="purchasePage" role="status"></span><button id="purchaseNext" type="button" class="secondary-action">Trang sau</button></nav>
                         </section>
                         <section class="panel warehouse-panel purchase-detail-panel" id="purchaseDetailPanel" aria-labelledby="purchaseDetailTitle"><div class="panel-header"><h3 id="purchaseDetailTitle">Chi tiết phiếu nhập</h3><button class="secondary-action purchase-detail-close" id="closePurchaseDetail" type="button" aria-label="Đóng chi tiết phiếu nhập">×</button></div><div id="purchaseDetail"></div></section>
                     </div>
@@ -73,7 +74,8 @@
                     <section class="panel warehouse-panel" id="suppliersWorkspace" role="tabpanel" aria-labelledby="suppliersTab" hidden>
                         <div class="panel-header"><h3 id="supplierListTitle">Nhà cung cấp</h3><button class="secondary-action" id="manageSupplierAdd" type="button">Thêm nhà cung cấp</button></div>
                         <div class="management-toolbar"><label class="field"><span class="field-label">Tìm nhà cung cấp</span><input id="supplierSearch" type="search" placeholder="Tên, email hoặc số điện thoại"></label><label class="field"><span class="field-label">Hợp tác</span><select id="supplierStatus"><option value="">Tất cả</option><option value="active">Đang hoạt động</option><option value="inactive">Ngừng hợp tác</option></select></label></div>
-                        <div id="supplierList" class="warehouse-cards"></div>
+                        <div id="supplierList" class="warehouse-cards data-list-container" tabindex="0" role="region" aria-label="Danh sách nhà cung cấp"></div>
+                        <nav class="list-pagination" aria-label="Phân trang nhà cung cấp"><button id="supplierPrev" type="button" class="secondary-action">Trang trước</button><span id="supplierPage" role="status"></span><button id="supplierNext" type="button" class="secondary-action">Trang sau</button></nav>
                     </section>
                 </section>
             </main>
@@ -88,6 +90,10 @@
         <form id="purchaseForm" class="dialog-form">
             <div class="purchase-supplier-line">
                 <label class="form-field">
+                    <span>Tìm nhà cung cấp</span>
+                    <input id="purchaseSupplierSearch" type="search" placeholder="Tên, SĐT hoặc email (tối đa 10 kết quả)">
+                </label>
+                <label class="form-field">
                     <span>Nhà cung cấp</span>
                     <select id="purchaseSupplier" name="supplierId" required></select>
                 </label>
@@ -97,6 +103,10 @@
                 <strong>Nguyên liệu</strong>
                 <button id="addPurchaseItemButton" class="secondary-action" type="button">Thêm dòng</button>
             </div>
+            <label class="form-field">
+                <span>Tìm nguyên liệu</span>
+                <input id="purchaseIngredientSearch" type="search" placeholder="Tên hoặc đơn vị (tối đa 10 kết quả)">
+            </label>
             <div id="purchaseItemRows" class="purchase-item-rows"></div>
             <a id="purchaseIngredientLink" class="purchase-ingredient-link" href="recipes.html" hidden>Thêm nguyên liệu ở Công thức</a>
             <p id="purchaseTotal" class="purchase-total">Tổng tiền được chốt khi lưu phiếu. Xem số tiền và thành tiền từng dòng tại Chi tiết phiếu.</p>
@@ -131,11 +141,11 @@
         <form id="warehouseConfirmForm" class="dialog-form"><h2 id="warehouseConfirmTitle"></h2><p id="warehouseConfirmText"></p><div class="dialog-actions"><button class="secondary-action" id="closeWarehouseConfirm" type="button">Quay lại</button><button class="primary-action" type="submit">Xác nhận</button></div></form>
     </dialog>
 
-    <script src="../js/common/auth.js?v=20261117-v2fix1"></script>
-    <script src="../js/common/api.js?v=20261117-v2fix1"></script>
-    <script src="../js/common/navigation.js?v=20261112-service-nav10"></script>
-    <script src="../js/common/warehouse-session.js"></script>
-    <script src="../js/common/warehouse-ui.js"></script>
-    <script src="../js/pages/purchases.js?v=20261112-stitch-layout3-fix1"></script>
+    <script src="../js/common/auth.js?v=20261201-ten3"></script>
+    <script src="../js/common/api.js?v=20261201-ten3"></script>
+    <script src="../js/common/navigation.js?v=20261201-ten3"></script>
+    <script src="../js/common/warehouse-session.js?v=20261201-ten3"></script>
+    <script src="../js/common/warehouse-ui.js?v=20261201-ten3"></script>
+    <script src="../js/pages/purchases.js?v=20261201-ten3"></script>
 </body>
 </html>

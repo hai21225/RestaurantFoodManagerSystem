@@ -77,7 +77,7 @@ async function openPage(role, apiFirst = false, options = {}) {
         createElement: () => new Element(), addEventListener() {} };
     if (options.service) document.body.className = 'service-workspace';
     let finishProfile;
-    const context = vm.createContext({window, document, location:window.location, URL, Headers, Response, CustomEvent,
+    const context = vm.createContext({window, document, location:window.location, URL, URLSearchParams, Headers, Response, CustomEvent,
         fetch: () => new Promise(resolve => { finishProfile = resolve; })});
     const run = file => {
         document.currentScript.src = 'http://localhost:5500/js/common/' + file;
@@ -104,9 +104,10 @@ for (const [role, expected] of [
         assert.deepEqual(await openPage(role, false, { screen: role === 'Customer' ? 'reservations' : undefined }), expected);
     });
 }
-test('Admin nạp menu trước API vẫn có toàn bộ 17 mục sau bootstrap (ẩn Đặt món, thêm Đặt bàn)', async () => {
+test('Admin nạp menu trước API vẫn có toàn bộ 18 mục sau bootstrap (ẩn Đặt món, thêm Đặt bàn)', async () => {
     const items = await openPage('Admin');
-    assert.equal(items.length, 17);
+    assert.equal(items.length, 18);
+    assert.equal(items.includes("Khách hàng"), true);
     assert.equal(items.includes('Đặt món'), false);
     assert.equal(items.includes('Đặt bàn'), true);
 });
@@ -117,7 +118,7 @@ test('Pilot Phục vụ có menu trực tiếp đúng quyền; Admin vẫn giữ
     assert.deepEqual(waiter.navigation.all().filter(x => x.classList.contains('nav-item') && !x.hidden).map(x => x.textContent), ['Bàn ăn','Đặt bàn','Tài khoản']);
     const admin = await openPage('Admin', true, { screen:'tables', service:true, mobile:true, inspect:true });
     assert.equal(admin.navigation.classList.contains('nav-service-direct'), false);
-    assert.equal(admin.navigation.all().filter(x => x.classList.contains('nav-item') && !x.hidden).length, 17);
+    assert.equal(admin.navigation.all().filter(x => x.classList.contains('nav-item') && !x.hidden).length, 18);
     const old = await openPage('Waiter', true, { screen:'tables', mobile:true, inspect:true });
     assert.equal(old.navigation.classList.contains('nav-service-direct'), false);
 });
@@ -168,13 +169,13 @@ test('Liên kết pilot giữ phiên bản HTML khi chuyển màn và không th�
     const links=p.navigation.all().filter(x=>x.classList.contains('nav-item')&&!x.hidden);
     for(const label of ['Bàn ăn','Đặt bàn']) {
         const target=new URL(links.find(x=>x.textContent===label).dataset.page);
-        assert.equal(target.searchParams.get('ui'),'20261112-print1');
+        assert.equal(target.searchParams.get('ui'),'20261201-ten3');
         assert.equal(target.searchParams.has('tableId'),false);
         assert.equal(p.window.restaurantAuth.canAccessPage(target.href),true);
     }
     const account = new URL(links.find(x=>x.textContent==='Tài khoản').dataset.page);
     assert.equal(account.pathname, '/pages/account.html');
-    assert.equal(account.searchParams.get('ui'), '20261112-print1');
+    assert.equal(account.searchParams.get('ui'), '20261201-ten3');
 });
 
 test('Sahara Bếp/Thu ngân dùng tab trực tiếp và giữ đúng quyền sau chuẩn hóa URL', async () => {
@@ -185,7 +186,7 @@ test('Sahara Bếp/Thu ngân dùng tab trực tiếp và giữ đúng quyền sa
         assert.deepEqual(visible.map(x=>x.textContent), expected);
         for (const link of visible) {
             const target = new URL(link.dataset.page);
-            assert.equal(target.searchParams.get('ui'), '20261112-print1');
+            assert.equal(target.searchParams.get('ui'), '20261201-ten3');
             assert.equal(p.window.restaurantAuth.canAccessPage(target.href), true);
         }
     }
@@ -196,7 +197,7 @@ test('URL Sahara của kho/quản trị giữ module tab và không thêm lựa 
     const links = p.navigation.all().filter(x=>x.classList.contains('nav-item')&&!x.hidden);
     for (const label of ['Tổng quan','Kho hàng','Nhập hàng','Nguyên liệu / Công thức','Nhân viên','Báo cáo','Khuyến mãi']) {
         const target = new URL(links.find(x=>x.textContent===label).dataset.page);
-        assert.equal(target.searchParams.get('ui'), '20261112-print1');
+        assert.equal(target.searchParams.get('ui'), '20261201-ten3');
         assert.equal(target.searchParams.has('tableId'), false);
         assert.equal(target.searchParams.has('orderId'), false);
         if (label === 'Khuyến mãi') assert.equal(target.searchParams.get('tab'), 'promotions');

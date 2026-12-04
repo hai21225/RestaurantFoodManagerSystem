@@ -7,8 +7,9 @@
     const failure = (message, status = 409) => Object.assign(new Error(message), { status });
 
     class KitchenSession {
-        constructor({ api, auth, storage }) {
+        constructor({ api, auth, storage, paged = false }) {
             this.api = api; this.auth = auth; this.storage = storage;
+            this.paged = paged; this.page = 1; this.total = 0; this.filters = {}; this.pendingSummary = null;
             this.tickets = []; this.receipt = null;
             this.loaded = false; this.loading = false; this.busy = false;
             this.pending = null;
@@ -42,12 +43,29 @@
             this.loaded = false;
             try {
                 // Snapshot đầy đủ của phiếu mở: phiếu bị đóng/hủy sẽ biến mất ở lần poll sau.
-                const open = await this.api.get("/management/kitchen/orders?status=open");
+                let open;
+                if (this.paged) {
+                    const params = new URLSearchParams({ page: this.page, pageSize: 10, ...this.filters });
+                    let data = await this.api.get(`/management/kitchen/queue?${params}`);
+                    if (!Array.isArray(data?.items)) throw failure("Không đọc được danh sách phiếu bếp.", 502);
+                    const last = Math.max(1, Math.ceil(data.total / 10));
+                    if (this.page > last) {
+                        this.page = last; params.set("page", last);
+                        data = await this.api.get(`/management/kitchen/queue?${params}`);
+                        if (!Array.isArray(data?.items)) throw failure("Không đọc được danh sách phiếu bếp.", 502);
+                    }
+                    open = data.items; this.total = data.total; this.pendingSummary = data.pending || { count: 0, quantity: 0, oldest: null };
+                } else open = await this.api.get("/management/kitchen/orders?status=open");
                 if (!Array.isArray(open)) throw failure("Không đọc được danh sách phiếu bếp.", 502);
                 let focus = open.find((ticket) => ticket.kitchenOrderId === focusId);
                 if (focusId && !focus) {
-                    const all = await this.api.get("/management/kitchen/orders");
-                    focus = all.find((ticket) => ticket.kitchenOrderId === focusId);
+                    if (this.paged) {
+                        try { focus = await this.api.get(`/management/kitchen/orders/${focusId}`); }
+                        catch (error) { if (error.status !== 404) throw error; }
+                    } else {
+                        const all = await this.api.get("/management/kitchen/orders");
+                        focus = all.find((ticket) => ticket.kitchenOrderId === focusId);
+                    }
                 }
                 const orderReads = new Map();
                 const hydrate = async (ticket) => {

@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
     <link rel="stylesheet" href="../css/pages/order.css?v=20261111-search-empty">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261112-stitch-layout3">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
     <link rel="stylesheet" href="../css/pages/preparation-timing.css?v=20261112-queue1">
     <link rel="stylesheet" href="../css/pages/ai-assistant.css?v=20261130-menu16">
 </head>
@@ -60,7 +60,7 @@
                         <h2 id="orderEntryTitle">Chọn bàn để bắt đầu</h2>
                         <p id="orderEntryDescription">Chọn bàn đang phục vụ hoặc bàn trống. Thực đơn và đơn tạm sẽ xuất hiện sau khi mở bàn.</p>
                         <div class="order-entry-actions">
-                            <a class="primary-action" href="tables.html?ui=20261112-print1" id="orderEntryChooseTable">Chọn bàn</a>
+                            <a class="primary-action" href="tables.html?ui=20261201-ten3" id="orderEntryChooseTable">Chọn bàn</a>
                             <button class="secondary-action" type="button" id="orderEntryRetry" hidden>Thử lại</button>
                         </div>
                     </section>
@@ -111,7 +111,7 @@
                         </aside>
 
                         </section>
-                            <div class="food-grid" id="foodGrid" aria-labelledby="menu-title"></div>
+                            <nav class="list-pagination" aria-label="Phân trang thực đơn"><button id="menuPrev" class="secondary-action" type="button">Trang trước</button><span id="menuPage" role="status"></span><button id="menuNext" class="secondary-action" type="button">Trang sau</button></nav><div class="food-grid data-list-container" id="foodGrid" aria-labelledby="menu-title" tabindex="0" role="region" aria-label="Danh sách món để gọi"></div>
 
                         </div>
                         <div class="pos-order-sidebar">
@@ -129,7 +129,7 @@
                         </div>
                         <p class="field-hint">Phục vụ chỉ giảm/hủy phần chưa được bếp nhận. Phần đã nhận cần quản trị viên xử lý.</p>
                         <p id="preparationTimeNotice" class="preparation-time-notice" role="status" hidden></p>
-                        <div id="sentOrderItems" class="sent-order-items"></div>
+                        <div id="sentOrderItems" class="sent-order-items data-list-container" tabindex="0" role="region" aria-label="Danh sách món đã gửi"></div>
                         <details class="pos-totals-details"><summary>Chi tiết tiền hàng, thuế &amp; phí</summary><dl class="server-order-totals" aria-label="Số tiền đơn do máy chủ trả về">
                             <div><dt>Tiền hàng</dt><dd id="serverSubtotal">—</dd></div>
                             <div><dt>Giảm giá</dt><dd id="serverDiscount">—</dd></div>
@@ -222,14 +222,14 @@
         <div class="dialog-form" id="orderHistoryContent" aria-live="polite"></div>
     </dialog>
 
-    <script src="../js/common/auth.js?v=20261117-v2fix1"></script>
-    <script src="../js/common/api.js?v=20261130-chat3"></script>
-    <script src="../js/common/realtime.js"></script>
-    <script src="../js/common/navigation.js?v=20261112-service-nav10"></script>
-    <script src="../js/common/dialogs.js"></script>
-    <script src="../js/common/order-session.js?v=20261101-f67"></script>
-    <script src="../js/common/preparation-timing.js?v=20261112-queue1"></script>
-    <script src="../js/pages/order.js?v=20261130-menu16"></script>
-    <script src="../js/common/ai-conversations.js?v=20261130-chat3"></script><script src="../js/common/ai-menu-drawer.js?v=20261130-natural-restrictions"></script>
+    <script src="../js/common/auth.js?v=20261201-ten3"></script>
+    <script src="../js/common/api.js?v=20261201-ten3"></script>
+    <script src="../js/common/realtime.js?v=20261201-ten3"></script>
+    <script src="../js/common/navigation.js?v=20261201-ten3"></script>
+    <script src="../js/common/dialogs.js?v=20261201-ten3"></script>
+    <script src="../js/common/order-session.js?v=20261201-ten3"></script>
+    <script src="../js/common/preparation-timing.js?v=20261201-ten3"></script>
+    <script src="../js/pages/order.js?v=20261201-ten3"></script>
+    <script src="../js/common/ai-conversations.js?v=20261201-ten3"></script><script src="../js/common/ai-menu-drawer.js?v=20261201-ten3"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
     <link rel="stylesheet" href="../css/pages/foods.css?v=20261111-food-layout2">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261112-stitch-layout3">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
     <link rel="stylesheet" href="../css/pages/warehouse-sahara.css?v=20261112-stitch-layout3">
 </head>
 <body class="service-workspace warehouse-sahara service-workspace--foods">
@@ -95,7 +95,9 @@
                     </section>
                             <div class="food-register-heading" aria-hidden="true"><span>Món ăn</span><span>Danh mục</span><span>Giá bán</span><span>Trạng thái</span></div>
                             <p id="foodListNotice" class="ui-message" role="status"></p>
-                            <div class="food-list" id="foodList"></div>
+                            <div class="food-list data-list-container" id="foodList" tabindex="0" role="region" aria-label="Danh sách món ăn"></div>
+                            <nav class="list-pagination" aria-label="Phân trang món ăn"><button type="button" class="secondary-action" id="foodsPrev">Trang trước</button><span id="foodsPage" role="status"></span><button type="button" class="secondary-action" id="foodsNext">Trang sau</button></nav>
+
                         </section>
 
                         <aside class="panel food-detail-panel" aria-labelledby="food-detail-title">
@@ -196,8 +198,12 @@
         <form id="sizeForm" class="dialog-form">
             <div class="dialog-form-grid">
                 <label class="form-field is-full">
+                    <span>Tìm món ăn</span>
+                    <input id="sizeFoodSearch" type="search" placeholder="Nhập tên hoặc mã món (tối đa 10 kết quả)">
+                </label>
+                <label class="form-field is-full">
                     <span>Món ăn</span>
-                    <select id="sizeFoodSelect" name="foodId" required></select>
+                    <select aria-description="Hiển thị tối đa 10 món đang hoạt động khớp tìm kiếm, kèm món đang chọn." id="sizeFoodSelect" name="foodId" required></select>
                 </label>
                 <label class="form-field">
                     <span>Tên kích cỡ</span>
@@ -243,13 +249,13 @@
         </div>
     </dialog>
 
-    <script src="../js/common/auth.js?v=20261117-v2fix1"></script>
-    <script src="../js/common/api.js?v=20261117-v2fix1"></script>
-    <script src="../js/common/navigation.js?v=20261112-service-nav10"></script>
-    <script src="../js/common/dialogs.js"></script>
-    <script src="../js/common/food-units.js"></script>
-    <script src="../js/common/food-sizes.js"></script>
-    <script src="../js/data/foods.data.js?v=20261101-delete-visibility"></script>
-    <script src="../js/pages/foods.js?v=20261112-stitch-layout3"></script>
+    <script src="../js/common/auth.js?v=20261201-ten3"></script>
+    <script src="../js/common/api.js?v=20261201-ten3"></script>
+    <script src="../js/common/navigation.js?v=20261201-ten3"></script>
+    <script src="../js/common/dialogs.js?v=20261201-ten3"></script>
+    <script src="../js/common/food-units.js?v=20261201-ten3"></script>
+    <script src="../js/common/food-sizes.js?v=20261201-ten3"></script>
+    <script src="../js/data/foods.data.js?v=20261201-ten3"></script>
+    <script src="../js/pages/foods.js?v=20261201-ten3"></script>
 </body>
 </html>

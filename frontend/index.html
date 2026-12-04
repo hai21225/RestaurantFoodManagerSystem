@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="css/pages/dashboard.css">
     <link rel="stylesheet" href="css/pages/reports.css?v=20261101-f5-ui">
 
-<link rel="stylesheet" href="css/pages/service-workspace.css?v=20261112-stitch-layout3">
+<link rel="stylesheet" href="css/pages/service-workspace.css?v=20261201-ten3">
 <link rel="stylesheet" href="css/pages/management-sahara.css?v=20261112-stitch-layout3">
 </head>
 <body class="reporting-page service-workspace service-workspace--management">
@@ -81,7 +81,8 @@
                                 <span id="dashboardTableCount">—</span>
                             </div>
                             <div id="tableSummary" class="dashboard-counts"></div>
-                            <div class="table-map" id="tableMap"></div>
+                            <nav class="list-pagination" aria-label="Phân trang trạng thái bàn"><button class="secondary-action" type="button" id="dashboardTablePrev">Trang trước</button><span id="dashboardTablePage" role="status"></span><button class="secondary-action" type="button" id="dashboardTableNext">Trang sau</button></nav>
+                            <div class="table-map data-list-container" id="tableMap" tabindex="0" role="region" aria-label="Trạng thái các bàn"></div>
                         </section>
 
                         <section class="panel order-panel" aria-labelledby="order-queue-title">
@@ -97,7 +98,7 @@
                                 <button class="filter-button" type="button" data-filter="ready">Đã xong</button>
                             </div>
                             <p class="reporting-caption">Hiển thị tối đa 10 đơn đang mở mới nhất.</p>
-                            <div class="order-list" id="orderList"></div>
+                            <div class="order-list data-list-container" id="orderList" tabindex="0" role="region" aria-label="Đơn đang mở gần nhất"></div>
                         </section>
                     </div>
                 </section>
@@ -105,10 +106,10 @@
         </div>
     </div>
 
-    <script src="js/common/auth.js?v=20261117-v2fix1"></script>
-    <script src="js/common/api.js?v=20261117-v2fix1"></script>
-    <script src="js/common/navigation.js?v=20261112-service-nav10"></script>
-    <script src="js/common/reporting-session.js"></script>
-    <script src="js/pages/dashboard.js?v=20261112-stitch-layout3"></script>
+    <script src="js/common/auth.js?v=20261201-ten3"></script>
+    <script src="js/common/api.js?v=20261201-ten3"></script>
+    <script src="js/common/navigation.js?v=20261201-ten3"></script>
+    <script src="js/common/reporting-session.js?v=20261201-ten3"></script>
+    <script src="js/pages/dashboard.js?v=20261201-ten3"></script>
 </body>
 </html>

@@ -25,3 +25,13 @@ test('Pending F7 ở API khác không khóa nhầm POS/Thu ngân hiện tại',(
  const store=storage(),a=auth(),api={baseUrl:'/api'};store.setItem('restaurant.orderExtrasPending',JSON.stringify({userId:9,realm:'/other'}));
  assert.equal(new PosSession({tableId:1,api,auth:a,storage:store}).hasExtraPending(),false);assert.equal(new PaymentSession({api,auth:a,storage:store}).hasExtraPending(),false);
 });
+test('paged OrderExtrasSession đọc bàn hiện tại + bàn trống có trang và kiểm tra đơn mở bằng status=open',async()=>{
+ const calls=[],store=storage(),a=auth('Waiter'),order={orderId:1,tableId:1,status:'Ready',items:[],totalAmount:100,promotionId:null,note:'',updatedAt:'1'};
+ const api={baseUrl:'/api',get:async p=>{calls.push(p);if(p==='/orders/1')return copy(order);if(p.startsWith('/restaurant-tables/paged?tableId=')){const tid=Number(new URL(p,'http://test').searchParams.get('tableId'));return {items:[{tableId:tid,tableNumber:`0${tid}`,isActive:true,status:'Occupied'}],total:1};}if(p==='/restaurant-tables/paged?page=1&pageSize=100&status=empty')return {items:[{tableId:2,tableNumber:'02',isActive:true,status:'Available'}],total:1};if(p==='/management/promotions/active')return [];if(p==='/orders?tableId=2&status=open&page=1&pageSize=1')return {items:[],total:0};throw Error(p);},patch:async(_p,b)=>{order.tableId=b.tableId;}};
+ const s=new OrderExtrasSession({api,auth:a,storage:store,orderId:1,paged:true});
+ await s.refresh();
+ assert.equal(calls.includes('/restaurant-tables'),false);
+ await s.command('move',{tableId:2},snapshot(s.order));
+ assert.equal(s.order.tableId,2);
+ assert.ok(calls.includes('/orders?tableId=2&status=open&page=1&pageSize=1'));
+});

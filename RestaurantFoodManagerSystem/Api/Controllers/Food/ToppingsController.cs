@@ -15,6 +15,12 @@ public class ToppingsController : ControllerBase
 
     // GET /api/toppings
     // GET /api/toppings?includeInactive=true
+    [Authorize(Policy = AuthPolicies.WarehouseDesk)]
+    [HttpGet("paged")]
+    public Task<object> Page(CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] string? search = null, [FromQuery] bool? active = null) =>
+        _toppingService.GetPageAsync(page, pageSize, search, active, ct);
+
     [Authorize(Policy = AuthPolicies.Authenticated)]
     [HttpGet]
     public async Task<IActionResult> GetAll(

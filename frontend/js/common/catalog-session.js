@@ -21,7 +21,9 @@
     class CatalogSession {
         constructor({ api, auth, storage }) {
             this.api = api; this.auth = auth; this.storage = storage;
+            this.paged = false; this.tab = "ingredients"; this.page = 1; this.total = 0; this.filters = {}; this.summary = null;
             this.ingredients = []; this.recipes = []; this.foods = []; this.sizes = []; this.inventory = [];
+            this.lookupSizes = []; this.lookupIngredients = [];
             this.detail = null; this.detailVersion = 0; this.detailLoading = false;
             this.busy = false; this.loading = false; this.loaded = false; this.pending = null;
             try {
@@ -37,6 +39,16 @@
         activeRecipe(sizeId) { return this.recipes.find((r) => r.sizeId === sizeId && r.isActive); }
         async load() {
             this.assertAccess(); this.loaded = false;
+            if (this.paged) {
+                const q = new URLSearchParams({page: String(this.page), pageSize: "10", ...this.filters});
+                const data = await this.api.get(`/management/${this.tab === "ingredients" ? "ingredients/paged" : "recipes/catalog"}?${q}`);
+                if (!Array.isArray(data.items) || !Number.isInteger(data.total)) throw fail("Không đọc được trang danh mục.", 502);
+                if (!data.items.length && this.page > 1) { this.page = Math.max(1, Math.ceil(data.total / 10)); return this.load(); }
+                this.total = data.total;
+                if (this.tab === "ingredients") { this.ingredients = data.items; this.summary = data.summary; }
+                else { this.sizes = data.items; this.recipes = data.recipes; this.foods = data.foods; this.summary = data.summary; }
+                this.loaded = true; return;
+            }
             const [ingredients, recipes, foods, inventory] = await Promise.all([
                 this.api.get("/management/ingredients"), this.api.get("/management/recipes?includeInactive=true"),
                 this.api.get("/foods?includeInactive=true"), this.api.get("/management/inventory")
@@ -88,6 +100,11 @@
         async ingredientUsage(id) {
             this.assertAccess();
             if (!validId(id)) throw fail("Mã nguyên liệu không hợp lệ.", 400);
+            if (this.paged) {
+                const usage = await this.api.get(`/management/ingredients/${id}/usage`);
+                if (typeof usage?.locked !== "boolean") throw fail("Chưa kiểm tra được lịch sử sử dụng đơn vị.", 502);
+                return usage;
+            }
             // API chưa có cờ unitLocked; chỉ mở ô đơn vị khi đã kiểm chứng đủ ba nguồn tham chiếu.
             const ledger = await this.api.get(`/management/inventory-transactions?ingredientId=${id}&page=1&pageSize=1`);
             if (!Number.isInteger(ledger?.total) || ledger.total < 0) throw fail("Chưa kiểm tra được lịch sử sử dụng đơn vị.", 502);
@@ -105,11 +122,13 @@
         }
         recipeBody(data) {
             const sizeId = Number(data.sizeId), name = String(data.name || "").trim(), version = String(data.version || "").trim();
-            if (!this.sizes.some((s) => s.sizeId === sizeId && s.isActive)) throw fail("Chọn kích cỡ đang hoạt động.", 400);
+            const sizePool = [...this.sizes, ...this.lookupSizes];
+            if (!sizePool.some((s) => s.sizeId === sizeId && s.isActive)) throw fail("Chọn kích cỡ đang hoạt động.", 400);
             if (!name || name.length > 150 || version.length > 50) throw fail("Tên công thức từ 1–150 ký tự; phiên bản tối đa 50 ký tự.", 400);
             if (!Array.isArray(data.ingredients) || !data.ingredients.length) throw fail("Thêm ít nhất một nguyên liệu.", 400);
+            const ingredientPool = [...this.ingredients, ...this.lookupIngredients];
             const ingredients = data.ingredients.map((i) => {
-                if (!validId(i.ingredientId) || !this.ingredients.some((x) => x.ingredientId === Number(i.ingredientId) && x.isActive)) throw fail("Chọn nguyên liệu đang hoạt động; thay hoặc khôi phục nguyên liệu đã ngừng dùng.", 400);
+                if (!validId(i.ingredientId) || !ingredientPool.some((x) => x.ingredientId === Number(i.ingredientId) && x.isActive)) throw fail("Chọn nguyên liệu đang hoạt động; thay hoặc khôi phục nguyên liệu đã ngừng dùng.", 400);
                 if (!decimal(i.quantity, 0.001)) throw fail("Định lượng ít nhất 0,001 và tối đa 3 số lẻ.", 400);
                 return { ingredientId: Number(i.ingredientId), quantity: Number(i.quantity) };
             });
@@ -150,6 +169,14 @@
                     if (id) {
                         current = await this.recipeDetails(id);
                         if (expected && expected !== recipeSnapshot(current)) throw fail("Công thức vừa thay đổi. Mở lại phiên bản hiện tại trước khi thao tác.");
+                    }
+                    if (this.paged) {
+                        const neededIds = [...new Set(
+                            (kind === "recipeActive" ? current?.ingredients || [] : Array.isArray(data.ingredients) ? data.ingredients : [])
+                                .map((item) => Number(item.ingredientId))
+                                .filter((itemId) => validId(itemId))
+                        )];
+                        this.lookupIngredients = await Promise.all(neededIds.map((itemId) => this.ingredientDetails(itemId)));
                     }
                     path = id ? `/management/recipes/${id}` : "/management/recipes";
                     if (["createRecipe", "updateRecipe"].includes(kind)) {

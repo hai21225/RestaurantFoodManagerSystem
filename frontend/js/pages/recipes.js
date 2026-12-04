@@ -5,8 +5,11 @@
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
     const quantity = (value) => Number(value).toLocaleString("vi-VN", { maximumFractionDigits: 3 });
     let tab = new URLSearchParams(window.location.search).get("tab") === "recipes" ? "recipes" : "ingredients";
+    session.paged = true; session.tab = tab;
+    session.filters = tab === "ingredients" ? {active:"true"} : {state:"configured"};
     let selectedSizeId = null, editingIngredient = null, editingRecipe = null, editingStatus = null;
     let editorBusy = false, editorVersion = 0, confirmAction = null;
+    const recipeIngredientCache = new Map();
     const locked = () => session.busy || session.loading || session.detailLoading || editorBusy || !!session.pending || !session.loaded;
     function message(text = "", error = false, target = "catalogNotice") { $(target).textContent = text; $(target).classList.toggle("is-error", error); }
     function badge(label, tone = "") { return `<span class="catalog-state ${tone}">${esc(label)}</span>`; }
@@ -18,9 +21,8 @@
     }
     function renderIngredients() {
         const query = $("ingredientSearch").value.trim().toLocaleLowerCase("vi"), active = $("ingredientActiveFilter").value, status = $("ingredientStockFilter").value;
-        const rows = session.ingredients.filter((i) => (`${i.name} ${i.unit}`).toLocaleLowerCase("vi").includes(query)
-            && (active === "all" || i.isActive === (active === "active")) && (status === "all" || i.stockStatus === status));
-        $("ingredientCount").textContent = `${rows.length} nguyên liệu`;
+        const rows = session.ingredients;
+        $("ingredientCount").textContent = `${session.total} nguyên liệu theo bộ lọc`;
         $("ingredientRows").innerHTML = rows.length ? rows.map((i) => `<tr><td><strong>${esc(i.name)}</strong><small>#${i.ingredientId} · ${i.isActive ? "Đang dùng" : "Ngừng dùng"}</small></td>
             <td>${esc(i.unit)}</td><td>${quantity(i.minimumStock)}</td><td>${badge(stockStatuses[i.stockStatus] || i.stockStatus, i.stockStatus === "Spoiled" ? "is-danger" : i.stockStatus === "OutOfStock" ? "is-warning" : "")}${!i.isActive ? badge("Ngừng dùng", "is-inactive") : ""}</td>
             <td><div class="catalog-row-actions"><button class="secondary-action" data-edit-ingredient="${i.ingredientId}" ${locked() ? "disabled" : ""}>Sửa</button><button class="secondary-action" data-stock-status="${i.ingredientId}" ${locked() ? "disabled" : ""}>Tình trạng</button>
@@ -31,13 +33,8 @@
         const foodValue = $("recipeFoodFilter").value, search = $("recipeSearch").value.trim().toLocaleLowerCase("vi"), state = $("recipeStateFilter").value;
         $("recipeFoodFilter").innerHTML = '<option value="all">Tất cả món</option>' + session.foods.map((f) => `<option value="${f.foodId}">${esc(f.foodName)}${f.isActive ? "" : " (ngừng dùng)"}</option>`).join("");
         $("recipeFoodFilter").value = session.foods.some((f) => String(f.foodId) === foodValue) ? foodValue : "all";
-        const sizes = session.sizes.filter((s) => {
-            const active = session.activeRecipe(s.sizeId), versions = session.recipes.filter((r) => r.sizeId === s.sizeId);
-            return (s.isActive || versions.length) && ($("recipeFoodFilter").value === "all" || String(s.foodId) === $("recipeFoodFilter").value)
-                && `${s.foodName} ${s.sizeName} ${versions.map((r) => `${r.name} ${r.version}`).join(" ")}`.toLocaleLowerCase("vi").includes(search)
-                && (state === "all" || (s.isActive && s.foodIsActive && (state === "configured" ? !!active : !active)));
-        });
-        $("recipeCount").textContent = `${sizes.length} kích cỡ`;
+        const sizes = session.sizes;
+        $("recipeCount").textContent = `${session.total} kích cỡ theo bộ lọc`;
         $("recipeRows").innerHTML = sizes.length ? sizes.map((s) => {
             const r = session.activeRecipe(s.sizeId);
             return `<article class="catalog-recipe-row${selectedSizeId === s.sizeId ? " is-selected" : ""}"><div class="recipe-row-identity"><strong>${esc(s.foodName)}</strong><span>${esc(s.sizeName)}</span>${!s.isActive ? badge("Kích cỡ ngừng dùng", "is-inactive") : ""}${!s.foodIsActive ? badge("Món ngừng dùng", "is-inactive") : ""}</div>
@@ -65,10 +62,15 @@
         $("recipeDetail").innerHTML = content;
     }
     function render() {
+        for (const prefix of ["ingredient", "recipe"]) {
+            $(prefix + "Page").textContent = `Trang ${session.page} / ${Math.max(1, Math.ceil(session.total / 10))} · ${session.total} kết quả · 10 mục/trang`;
+            $(prefix + "Prev").disabled = locked() || session.page <= 1;
+            $(prefix + "Next").disabled = locked() || session.page * 10 >= session.total;
+        }
         const allowed = session.hasAccess(); $("catalogContent").hidden = !allowed; $("catalogAccess").hidden = allowed; if (!allowed) return;
         setTab(tab);
         $("catalogRefresh").disabled = session.busy || session.loading || editorBusy;
-        $("addIngredient").disabled = locked(); $("addRecipe").disabled = locked() || !session.sizes.some((s) => s.isActive && !session.activeRecipe(s.sizeId));
+        $("addIngredient").disabled = locked(); $("addRecipe").disabled = locked();
         $("catalogPending").hidden = !session.pending;
         if (session.pending) $("pendingSummary").textContent = `${session.pending.kind.includes("Recipe") ? "Công thức" : "Nguyên liệu"} #${session.pending.id || "chưa rõ mã"} · ${session.pending.body?.name || session.pending.body?.stockStatus || "Thay đổi trạng thái"} · ${session.pending.accepted ? "Đã nhận phản hồi thành công, cần tải lại danh mục." : "Chưa rõ kết quả ghi."}`;
         $("reviewPending").disabled = session.busy || session.loading;
@@ -87,9 +89,9 @@
             $("recipeRows").innerHTML = '<p class="catalog-empty">Chưa tải được danh mục.</p>';
             $("recipeDetail").innerHTML = '<p class="catalog-empty">Tải lại danh mục trước khi xem phiên bản.</p>'; return;
         }
-        $("catalogSummary").innerHTML = [["Nguyên liệu đang dùng", session.ingredients.filter((i) => i.isActive).length], ["Nguyên liệu ngừng dùng", session.ingredients.filter((i) => !i.isActive).length], ["Công thức đang dùng", session.recipes.filter((r) => r.isActive).length]]
+        $("catalogSummary").innerHTML = [["Nguyên liệu đang dùng", session.summary?.active ?? "—"], ["Nguyên liệu ngừng dùng", session.summary?.inactive ?? "—"], ["Công thức đang dùng", session.summary?.recipes ?? "—"]]
             .map(([label, value]) => `<span><strong>${value}</strong> ${label.toLocaleLowerCase("vi")}</span>`).join("");
-        renderIngredients(); renderRecipes();
+        if (tab === "ingredients") renderIngredients(); else renderRecipes();
     }
     async function run(action, success = "", target = "catalogNotice") {
         try { const promise = action(); render(); const result = await promise; if (success) message(success); return { ok: true, result }; }
@@ -129,12 +131,59 @@
         } catch (error) { message(error.message, true); }
         finally { if (version === editorVersion) editorBusy = false; render(); if (version === editorVersion && $("ingredientDialog").open) $("ingredientName").focus(); }
     }
+    function recipeIngredientChoices(chosenId = 0) {
+        const list = [...session.lookupIngredients];
+        for (const cached of recipeIngredientCache.values()) {
+            if (!list.some((x) => x.ingredientId === cached.ingredientId)) list.push(cached);
+        }
+        return list.filter((i) => i.isActive || i.ingredientId === chosenId);
+    }
+    function refreshLineSelectOptions() {
+        $("recipeLines").querySelectorAll(".catalog-line").forEach((row) => {
+            const select = row.querySelector("[data-line-ingredient]");
+            if (!select) return;
+            const chosen = Number(select.value);
+            const entries = recipeIngredientChoices(chosen);
+            select.innerHTML = `<option value="">Chọn nguyên liệu</option>${entries.map((i) => `<option value="${i.ingredientId}" ${i.ingredientId === chosen ? "selected" : ""}>${esc(i.name)} · ${esc(i.unit)}${i.isActive ? "" : " (ngừng dùng)"}</option>`).join("")}`;
+            if (chosen) select.value = String(chosen);
+        });
+    }
+    async function loadRecipeSizeLookup(term = "", preferredSizeId = null) {
+        const query = new URLSearchParams({ page: "1", pageSize: "10", state: "missing", search: term });
+        const data = await window.restaurantApi.get(`/management/recipes/catalog?${query}`);
+        if (!Array.isArray(data?.items)) throw new Error("Không đọc được danh sách kích cỡ.");
+        const list = data.items.filter((s) => s.isActive);
+        if (preferredSizeId) {
+            const known = [...session.sizes, ...session.lookupSizes].find((s) => s.sizeId === preferredSizeId && s.isActive);
+            if (known && !list.some((s) => s.sizeId === known.sizeId)) list.unshift(known);
+        }
+        session.lookupSizes = list;
+        const currentVal = $("recipeSize").value;
+        const targetVal = preferredSizeId ? String(preferredSizeId) : currentVal;
+        $("recipeSize").innerHTML = list.length
+            ? list.map((s) => `<option value="${s.sizeId}">${esc(s.foodName)} · ${esc(s.sizeName)}${s.foodIsActive ? "" : " (món ngừng dùng)"}</option>`).join("")
+            : '<option value="">Không có kích cỡ chưa có công thức</option>';
+        if (targetVal && list.some((s) => String(s.sizeId) === targetVal)) $("recipeSize").value = targetVal;
+    }
+    async function loadRecipeIngredientLookup(term = "") {
+        const query = new URLSearchParams({ page: "1", pageSize: "10", active: "true", search: term });
+        const data = await window.restaurantApi.get(`/management/ingredients/paged?${query}`);
+        if (!Array.isArray(data?.items)) throw new Error("Không đọc được danh sách nguyên liệu.");
+        session.lookupIngredients = data.items;
+        data.items.forEach((item) => recipeIngredientCache.set(item.ingredientId, item));
+        refreshLineSelectOptions();
+    }
     function addLine(item = {}) {
         const row = document.createElement("div"); row.className = "catalog-line";
-        const chosen = Number(item.ingredientId), entries = session.ingredients.filter((i) => i.isActive || i.ingredientId === chosen);
+        const chosen = Number(item.ingredientId), entries = recipeIngredientChoices(chosen);
         row.innerHTML = `<label class="form-field"><span>Nguyên liệu</span><select data-line-ingredient required><option value="">Chọn nguyên liệu</option>${entries.map((i) => `<option value="${i.ingredientId}" ${i.ingredientId === chosen ? "selected" : ""}>${esc(i.name)} · ${esc(i.unit)}${i.isActive ? "" : " (ngừng dùng)"}</option>`).join("")}</select><span class="line-unit"></span></label>
             <label class="form-field"><span>Định lượng</span><input data-line-quantity type="number" min="0.001" step="0.001" value="${esc(item.quantity ?? "")}" required><span class="line-unit">Theo đơn vị kho</span></label><button class="secondary-action remove-line" type="button" aria-label="Bỏ dòng nguyên liệu">×</button>`;
-        const unit = () => { const i = session.ingredients.find((i) => i.ingredientId === Number(row.querySelector("[data-line-ingredient]").value)); row.querySelector(".line-unit").textContent = i ? `Đơn vị: ${i.unit}${i.isActive ? "" : " · Cần thay hoặc khôi phục trước khi lưu"}` : "Chưa chọn nguyên liệu"; };
+        const unit = () => {
+            const pickedId = Number(row.querySelector("[data-line-ingredient]").value);
+            const i = recipeIngredientChoices(pickedId).find((x) => x.ingredientId === pickedId);
+            if (i) recipeIngredientCache.set(i.ingredientId, i);
+            row.querySelector(".line-unit").textContent = i ? `Đơn vị: ${i.unit}${i.isActive ? "" : " · Cần thay hoặc khôi phục trước khi lưu"}` : "Chưa chọn nguyên liệu";
+        };
         row.querySelector("select").addEventListener("change", unit); row.querySelector("button").addEventListener("click", () => { if (session.busy) return; row.remove(); if (!$("recipeLines").children.length) addLine(); });
         $("recipeLines").appendChild(row); unit();
     }
@@ -143,16 +192,33 @@
         const version = ++editorVersion; editorBusy = true; render();
         try {
             await session.refresh(); if (version !== editorVersion) return;
-            if (!session.ingredients.some((i) => i.isActive)) { setTab("ingredients"); message("Thêm nguyên liệu đang hoạt động trước khi tạo công thức.", true); return; }
             const detail = recipeId ? await session.recipeDetails(recipeId) : null;
             if (version !== editorVersion) return;
             if (detail && !detail.isActive) throw Object.assign(new Error("Phiên bản này đã ngừng dùng. Chọn sửa bản đang hoạt động."), { status: 409 });
             editingRecipe = detail ? { item: detail, snapshot: recipeSnapshot(detail) } : null;
-            const eligible = session.sizes.filter((s) => s.isActive && (!session.activeRecipe(s.sizeId) || s.sizeId === detail?.sizeId));
-            const selected = detail?.sizeId || sizeId || eligible[0]?.sizeId;
-            if (!eligible.some((s) => s.sizeId === selected)) throw new Error("Kích cỡ không hoạt động hoặc đã có công thức. Tải lại danh sách để kiểm tra.");
+            recipeIngredientCache.clear();
+            for (const ing of detail?.ingredients || []) {
+                recipeIngredientCache.set(ing.ingredientId, { ingredientId: ing.ingredientId, name: ing.ingredientName, unit: ing.unit, isActive: true });
+            }
+            if ($("recipeSizeSearch")) $("recipeSizeSearch").value = "";
+            if ($("recipeIngredientSearch")) $("recipeIngredientSearch").value = "";
+            if ($("recipeSizeSearchField")) $("recipeSizeSearchField").hidden = !!detail;
+            await loadRecipeIngredientLookup("");
+            if (version !== editorVersion) return;
+            if (!session.lookupIngredients.some((i) => i.isActive) && !recipeIngredientCache.size) {
+                setTab("ingredients"); message("Thêm nguyên liệu đang hoạt động trước khi tạo công thức.", true); return;
+            }
             $("recipeForm").reset(); $("recipeLines").innerHTML = "";
-            $("recipeSize").innerHTML = eligible.map((s) => `<option value="${s.sizeId}">${esc(s.foodName)} · ${esc(s.sizeName)}${s.foodIsActive ? "" : " (món ngừng dùng)"}</option>`).join(""); $("recipeSize").value = selected;
+            if (detail) {
+                const knownSize = session.sizes.find((s) => s.sizeId === detail.sizeId) || { sizeId: detail.sizeId, foodName: detail.foodName, sizeName: detail.SizeName || detail.sizeName, isActive: true, foodIsActive: true };
+                session.lookupSizes = [knownSize];
+                $("recipeSize").innerHTML = `<option value="${knownSize.sizeId}">${esc(knownSize.foodName)} · ${esc(knownSize.sizeName)}</option>`;
+                $("recipeSize").value = String(knownSize.sizeId);
+            } else {
+                await loadRecipeSizeLookup("", sizeId);
+                if (version !== editorVersion) return;
+                if (!session.lookupSizes.length) throw new Error("Không còn kích cỡ hoạt động nào chưa có công thức.");
+            }
             $("recipeSize").disabled = !!detail; $("recipeName").value = detail?.name || ""; $("recipeVersion").value = "";
             $("recipeDialogTitle").textContent = detail ? "Sửa công thức · Tạo phiên bản mới" : "Tạo công thức";
             $("recipeDialogContext").textContent = detail ? `Bản ${detail.version} (#${detail.recipeId}) được giữ trong lịch sử sau khi lưu.` : "Mỗi kích cỡ có một công thức đang hoạt động.";
@@ -240,8 +306,38 @@
     $("addRecipeLine").addEventListener("click", () => { if (!session.busy) addLine(); });
     $("reviewPending").addEventListener("click", () => run(async () => { const done = await session.reviewPending(); message(done ? "Đã đối chiếu thao tác có phản hồi thành công." : "Đã tải danh mục mới. Đối chiếu nguyên liệu và phiên bản công thức, rồi xác nhận thủ công."); }));
     $("acknowledgePending").addEventListener("click", () => confirm("Đã đối chiếu xong?", "Chỉ xác nhận sau khi kiểm tra danh mục và lịch sử phiên bản. Thao tác này mở khóa, không gửi lại yêu cầu ghi trước đó.", () => session.acknowledgeReview()));
-    for (const [id, value] of [["ingredientsTab", "ingredients"], ["recipesTab", "recipes"]]) $(id).addEventListener("click", () => { setTab(value); render(); });
-    for (const id of ["ingredientSearch", "ingredientActiveFilter", "ingredientStockFilter", "recipeSearch", "recipeFoodFilter", "recipeStateFilter"]) $(id).addEventListener("input", render);
+    for (const [id, value] of [["ingredientsTab", "ingredients"], ["recipesTab", "recipes"]]) $(id).addEventListener("click", () => {
+        if (locked()) return;
+        setTab(value); session.tab = value; session.page = 1; applyCatalogFilters();
+    });
+    let filterTimer;
+    function applyCatalogFilters() {
+        if (session.busy || session.pending || editorBusy) return;
+        if (session.loading) { filterTimer = setTimeout(applyCatalogFilters, 100); return; }
+        session.page = 1;
+        if (tab === "ingredients") {
+            const active = $("ingredientActiveFilter").value;
+            session.filters = {search: $("ingredientSearch").value.trim(), stockStatus: $("ingredientStockFilter").value};
+            if (active !== "all") session.filters.active = String(active === "active");
+        } else {
+            session.filters = {search: $("recipeSearch").value.trim(), state: $("recipeStateFilter").value};
+            if ($("recipeFoodFilter").value !== "all") session.filters.foodId = $("recipeFoodFilter").value;
+        }
+        run(() => session.refresh());
+    }
+    for (const id of ["ingredientSearch", "ingredientActiveFilter", "ingredientStockFilter", "recipeSearch", "recipeFoodFilter", "recipeStateFilter"]) $(id).addEventListener("input", () => { clearTimeout(filterTimer); filterTimer = setTimeout(applyCatalogFilters, 300); });
+    let lookupTimer;
+    $("recipeSizeSearch")?.addEventListener("input", () => {
+        clearTimeout(lookupTimer);
+        const term = $("recipeSizeSearch").value.trim();
+        lookupTimer = setTimeout(() => { if (!editingRecipe) loadRecipeSizeLookup(term).catch((error) => message(error.message, true, "recipeFormMessage")); }, 300);
+    });
+    $("recipeIngredientSearch")?.addEventListener("input", () => {
+        clearTimeout(lookupTimer);
+        const term = $("recipeIngredientSearch").value.trim();
+        lookupTimer = setTimeout(() => loadRecipeIngredientLookup(term).catch((error) => message(error.message, true, "recipeFormMessage")), 300);
+    });
+    for (const prefix of ["ingredient", "recipe"]) for (const [suffix, delta] of [["Prev", -1], ["Next", 1]]) $(prefix + suffix).addEventListener("click", () => { if (!locked()) { session.page += delta; run(() => session.refresh()); } });
     for (const id of ["ingredientFilters", "recipeFilters"]) $(id).addEventListener("submit", (event) => event.preventDefault());
     document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => { if (session.busy) return; ++editorVersion; editorBusy = false; $(button.dataset.close).close(); render(); }));
     document.querySelectorAll("dialog").forEach((dialog) => dialog.addEventListener("cancel", (event) => { if (session.busy) event.preventDefault(); else { ++editorVersion; editorBusy = false; render(); } }));

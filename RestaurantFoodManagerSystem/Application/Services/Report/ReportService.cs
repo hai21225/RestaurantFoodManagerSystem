@@ -227,6 +227,7 @@ public sealed class ReportService
         var sorted = items
             .OrderByDescending(x => x.Revenue)
             .ThenByDescending(x => x.GrossProfit)
+            .ThenBy(x => x.SizeId)
             .ToList();
 
         var totalRevenue = sorted.Sum(x => x.Revenue);
@@ -248,6 +249,16 @@ public sealed class ReportService
             MissingRecipeOrCostCount = sorted.Count(x => x.HasMissingRecipe || x.HasMissingCost),
             Items = sorted
         };
+    }
+
+    public async Task<object> GetProfitabilityPageAsync(RevenueReportQuery query, int page, int pageSize, CancellationToken ct)
+    {
+        var skip = Paging.ResolveSkip(page, pageSize);
+        // shortcut: global cost totals still require every grouped dish, move cost aggregation into SQL if this report becomes a measured bottleneck.
+        var report = await GetProfitabilityAsync(query, ct);
+        return new { report.Period, report.From, report.To, report.TotalRevenue, report.TotalCogs, report.TotalGrossProfit,
+            report.GrossMarginPct, report.MissingRecipeOrCostCount, total = report.Items.Count, page, pageSize,
+            items = report.Items.Skip(skip).Take(pageSize) };
     }
 
     public async Task<byte[]> ExportTopDishesCsvAsync(TopDishesQuery query, CancellationToken ct = default)
