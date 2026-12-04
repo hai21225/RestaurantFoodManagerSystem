@@ -144,7 +144,7 @@ Session nghiệp vụ/DTO/route không phải nơi sửa bố cục này.
 - Navbar: `navigation.js?v=20261112-service-nav10`.
 - HTML nghiệp vụ dùng `ui=20261112-print1`; bộ CSS bố cục vẫn có version
   `20261112-stitch-layout3`. Helper/CSS đồng hồ dùng `20261112-queue1`, JS Phục vụ/Bếp dùng `20261112-print1`;
-  CSS/renderer in dùng `20261112-print4`, controller in dùng `20261112-print2`.
+  CSS in dùng `20261112-print6`, renderer in dùng `20261112-print4`, controller in dùng `20261112-print2`.
   riêng `kitchen-queue.css` dùng `20261112-queue2` để sửa ancestor overflow cho thanh nhắc sticky.
   Riêng `recipes.js` và `purchases.js` dùng
   `20261112-stitch-layout3-fix1` cho sửa xử lý lỗi GET chi tiết.
@@ -343,3 +343,14 @@ Mặc định mới là **10 mục/trang** cho các danh sách có phân trang, 
 - Bổ sung phân trang 10 mục/trang cho Chọn bàn (`tables.html`), sơ đồ bàn Tổng quan (`index.html`), Bàn trống & Khuyến mãi công khai (`public-menu.html`) qua `/api/restaurant-tables/paged` (mở rộng cho `PosOrCashier` có guard `active=true` cho non-Admin), `/api/public/tables/paged` và `/api/public/promotions/paged`.
 - Tối ưu luồng ngầm POS (`OrderSession`), Thu ngân (`PaymentSession`), Tiện ích đơn (`OrderExtrasSession`) dùng truy vấn mục tiêu `status=open` và đọc bàn theo `tableId` thay vì vét lịch sử hoặc tải toàn mảng; bổ sung ô tìm kiếm lookup 10 mục cho Thêm kích cỡ (`foods.js`), Công thức (`recipes.js` / `catalog-session.js`) và Phiếu nhập (`purchases.js` / `warehouse-session.js`).
 - Kiểm tra: **383/383 test frontend đạt** (27 file), `76/76` JS/CJS qua `node --check`, `22/22` HTML (`304` local refs) không trùng ID/thiếu file, backend build thành công và **105/105 test backend liên quan đạt**.
+- Phông chữ phiếu in `20261112-print5` chuyển toàn bộ sang Manrope local: bàn và
+  tên món/số phần đậm 800, cỡ và giá trị mã 700, giờ gửi 600; metadata căn hai cột,
+  footer thường 400. Đã xem trước website thật ở hai khổ × bốn cỡ màn hình, không
+  tràn ngang. Không đổi nội dung/API hoặc in máy thật; ghi chú chi tiết ở bàn giao
+  in Bếp mục 11, ảnh/log ngoài repo `_codex_runtime/kitchen-print-typography-20261112/`.
+
+- Phản hồi chữ còn không đều: `20261112-print6` thay hệ nhiều cỡ ở mục 11 bằng
+  đúng **11pt/13pt**, thường 400/đậm 700. Tên món/số phần/chữ phần và bàn 13pt;
+  thông tin còn lại kể cả footer 11pt. Đã kiểm tra mọi phần tử trên hai tờ thật
+  ở tám cấu hình, không tràn ngang. Không đổi nội dung/API hoặc in máy thật.
+  Chi tiết ở bàn giao Bếp mục 12; ảnh/log ngoài repo trong thư mục `even-sizes/`.

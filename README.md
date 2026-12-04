@@ -44,8 +44,9 @@ Set-Location .\RestaurantFoodManagerSystem
 
 ## Chạy nhanh cả backend và frontend bằng file BAT
 
-Sau khi đã cài .NET SDK 8, Python 3 và SQL Server đang chạy, bấm đúp [start-backend.bat](start-backend.bat)
-ở thư mục gốc repository, hoặc chạy trong PowerShell:
+## Chạy dự án
+
+Bấm đúp **[start-backend.bat](start-backend.bat)** ở thư mục gốc, hoặc chạy:
 
 ```powershell
 .\start-backend.bat
