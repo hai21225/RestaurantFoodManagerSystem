@@ -1,0 +1,12 @@
+services:
+  frontend:
+    ports:
+      - "443:443"
+    volumes:
+      - letsencrypt:/etc/letsencrypt:ro
+      - type: bind
+        source: ./deploy/nginx.https.conf.template
+        target: /etc/nginx/templates/default.conf.template
+        read_only: true
+        bind:
+          create_host_path: false

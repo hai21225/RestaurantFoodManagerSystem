@@ -18,19 +18,30 @@ services:
       start_period: 30s
 
   frontend:
-    image: haint21/restaurant-frontend:latest
+    image: ${DOCKERHUB_USERNAME:-haint21}/restaurant-frontend:${IMAGE_TAG:-latest}
     environment:
       BACKEND_BASE_URL: "${BACKEND_BASE_URL:-http://backend:8080}"
     ports:
       - "80:80"
+    volumes:
+      - certbot_www:/var/www/certbot:ro
     depends_on:
       - backend
     networks:
       - donghainet
     restart: unless-stopped
 
+  certbot:
+    image: certbot/certbot:latest
+    profiles: ["tools"]
+    volumes:
+      - certbot_www:/var/www/certbot
+      - letsencrypt:/etc/letsencrypt
+    networks:
+      - donghainet
+
   backend:
-    image: haint21/restaurant-backend:latest
+    image: ${DOCKERHUB_USERNAME:-haint21}/restaurant-backend:${IMAGE_TAG:-latest}
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - Auth__Enforce=true
@@ -57,6 +68,8 @@ services:
 volumes:
   ai_config:
   sql_data:
+  certbot_www:
+  letsencrypt:
 
 networks:
   donghainet:
