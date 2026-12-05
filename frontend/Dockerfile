@@ -28,6 +28,11 @@ server {
     proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
     proxy_ssl_verify_depth 3;
 
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        try_files $uri =404;
+    }
+
     location /api/ {
         proxy_pass ${BACKEND_BASE_URL};
         proxy_buffering off;
