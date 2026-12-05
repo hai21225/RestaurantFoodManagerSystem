@@ -5,7 +5,7 @@
         let suggestedDraft = null;
         const $ = (id) => document.getElementById(id);
 
-        const esc = (value) => String(value ? ? "").replace(/[&<>"']/g, (c) => ({
+        const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
             "&": "&amp;",
             "<": "&lt;",
             ">": "&gt;",
@@ -14,7 +14,7 @@
         })[c]);
 
         function formatMarkdownLite(raw) {
-            const lines = String(raw ? ? "").split(/\r?\n/);
+            const lines = String(raw ?? "").split(/\r?\n/);
             const html = [];
             let inList = false;
 
@@ -59,7 +59,7 @@
         };
 
         function applyConversation(details) {
-            const messages = details ? .messages || [];
+            const messages = details ?.messages || [];
             state.turns = messages.map((message) => ({
                 ...(message.responsePayloadJson ? JSON.parse(message.responsePayloadJson) : {}),
                 role: message.messageRole,

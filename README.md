@@ -89,6 +89,19 @@ Nếu máy dùng Python Launcher, thay `python` bằng `py -3`.
 Mở [trang đăng nhập](http://localhost:5500/pages/login.html).
 Nếu đang dùng cổng **5501**, chạy lệnh sau thay cho lệnh 5500 và mở đúng URL tương ứng:
 
+## URL khi triển khai Docker và chia sẻ QR bàn
+
+Trình duyệt gọi `/api/` và `/hubs/` qua tên miền frontend. Nginx chuyển tiếp cả hai
+đến `BACKEND_BASE_URL`, mặc định là `http://backend:8080` trong Docker Compose.
+Nếu backend chạy ở địa chỉ khác, đặt `BACKEND_BASE_URL` trong môi trường của container
+frontend. Dùng địa chỉ gốc gồm giao thức và tên miền, ví dụ `https://backend.example.com`,
+không kèm `/api` hoặc dấu `/` cuối.
+
+Khi frontend đã có địa chỉ HTTPS công khai, đăng nhập trang quản trị bằng chính địa chỉ
+đó và mở **Xem QR bàn**. Hộp thoại mặc định dùng địa chỉ web đang mở. Nếu trình duyệt đã
+lưu địa chỉ khác, nhập tên miền công khai vào **Địa chỉ web khách truy cập** và chọn
+**Cập nhật QR**. Sau đó tải lại ảnh PNG để chia sẻ vì ảnh đã tải giữ nguyên URL đã mã hóa.
+
 ## Tài khoản demo theo vai trò
 
 Các tài khoản dưới đây do nhóm bàn giao, đã kiểm tra đăng nhập và đúng vai trò trên

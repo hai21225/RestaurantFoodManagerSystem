@@ -14,7 +14,7 @@
     const joinedOrders = new Set();
 
     function getWsUrl(token) {
-        const base = (api?.baseUrl || "http://localhost:5225/api").replace(/\/api$/, "").replace(/^http/, "ws");
+        const base = api.baseUrl.replace(/\/api$/, "").replace(/^http/, "ws");
         return `${base}/hubs/restaurant?access_token=${encodeURIComponent(token)}`;
     }
 
@@ -92,7 +92,7 @@
     }
 
     function connect() {
-        if (typeof window.WebSocket !== "function") return;
+        if (!api?.baseUrl || typeof window.WebSocket !== "function") return;
         if (socket && (socket.readyState === 0 || socket.readyState === 1)) return;
         const token = auth?.getToken();
         if (!token) return;

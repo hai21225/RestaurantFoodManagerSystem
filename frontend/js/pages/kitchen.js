@@ -1,6 +1,6 @@
 (function() {
         const $ = (selector) => document.querySelector(selector);
-        const escapeHtml = (value) => String(value ? ? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+        const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
         const auth = window.restaurantAuth;
         const kitchen = window.restaurantKitchen;
         const timing = window.restaurantPreparationTiming;
@@ -28,7 +28,6 @@
                     [ticket.tableNumber, window.restaurantOrderSubmitters.identity(ticket).name, ...ticket.items.map((item) => item.foodName)].join(" ").toLocaleLowerCase("vi-VN").includes(view.search))
                 .sort((a, b) => timing.compareTickets(a, b, view.sort));
         }
-        s
 
         function laneItems(ticket, lane) {
             if (kitchen.orderClosed(ticket.order.status)) return lane === "ready" ? ticket.items : [];
@@ -44,12 +43,12 @@
         function renderPendingAlert() {
             const rows = pendingItems(),
                 notice = $("#kitchenWaitingAlert");
-            notice.hidden = session.paged ? !session.pendingSummary ? .count : !rows.length;
+            notice.hidden = session.paged ? !session.pendingSummary ?.count : !rows.length;
             const oldest = rows.map((row) => row.ticket).sort((a, b) => timing.compareTickets(a, b))[0];
             const summary = session.loaded ? session.paged ? `${session.pendingSummary.count} món chưa nhận · ${session.pendingSummary.quantity} phần` : `${rows.length} món chưa nhận · ${rows.reduce((sum, row) => sum + row.item.quantity, 0)} phần` :
                 "Đang kiểm tra lại món chưa nhận…";
             if ($("#kitchenWaitingCount").textContent !== summary) $("#kitchenWaitingCount").textContent = summary;
-            $("#kitchenWaitingOldest").textContent = session.paged && session.pendingSummary ? .oldest ? `Phiếu gửi sớm nhất: ${dateLabel(session.pendingSummary.oldest)}` : oldest ? `Phiếu gửi sớm nhất: ${dateLabel(oldest.sentAt)}` : "";
+            $("#kitchenWaitingOldest").textContent = session.paged && session.pendingSummary ?.oldest ? `Phiếu gửi sớm nhất: ${dateLabel(session.pendingSummary.oldest)}` : oldest ? `Phiếu gửi sớm nhất: ${dateLabel(oldest.sentAt)}` : "";
             $("#kitchenShowWaiting").disabled = !session.hasAccess();
         }
 
@@ -90,7 +89,7 @@
             $("#kitchenActionConfirm").textContent = session.busy ? "Đang xử lý…" : "Xác nhận";
             $("#kitchenPendingNotice").hidden = !session.pending;
             $("#reviewKitchenRequest").disabled = session.busy || session.loading;
-            $("#acknowledgeKitchenRequest").hidden = !session.pending ? .reviewed;
+            $("#acknowledgeKitchenRequest").hidden = !session.pending ?.reviewed;
             $("#acknowledgeKitchenRequest").disabled = !session.loaded || session.busy || session.loading;
             if (session.pending) {
                 const request = session.pending;

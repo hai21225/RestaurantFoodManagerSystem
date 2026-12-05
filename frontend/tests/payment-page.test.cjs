@@ -21,7 +21,7 @@ class Element {
     addEventListener(name, handler) { this.handlers.set(name, handler); }
     setAttribute(name, value) { this.attributes.set(name, String(value)); }
     getAttribute(name) { return this.attributes.get(name); }
-    emit(name, event = {}) { return this.handlers.get(name) ? .({ preventDefault() {}, currentTarget: this, ...event }); }
+    emit(name, event = {}) { return this.handlers.get(name) ?.({ preventDefault() {}, currentTarget: this, ...event }); }
     focus() { this.focused = true; }
     scrollIntoView() { this.scrolled = true; }
     showModal() { this.open = true; }
@@ -30,8 +30,8 @@ class Element {
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const copy = value => JSON.parse(JSON.stringify(value));
 
-function storage() { const data = new Map(); return { getItem: key => data.get(key) ? ? null, setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) }; }
-async function page({ empty = true, failQueue = false, failLedger = false, hold = false, holdLedger = false, hash = '', mobile = false, orderPayments = [] } = {}) {
+function storage() { const data = new Map(); return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) }; }
+async function page({ empty = true, failQueue = false, failLedger = false, hold = false, holdLedger = false, hash = '', mobile = false, submissions = null, paidOrder = false, orderPayments } = {}) {
     const nodes = new Map(),
         node = id => { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); };
     node('queueStatus').value = 'all';
@@ -47,7 +47,7 @@ async function page({ empty = true, failQueue = false, failLedger = false, hold 
     const order = { orderId: 42, tableId: 3, status: paidOrder ? 'Paid' : 'Ready', kitchenSubmissions: submissions, subtotal: 40000, totalAmount: 40000, discountAmount: 0, taxAmount: 0, serviceChargeAmount: 0, items: [{ foodName: 'Cơm gà', sizeName: 'Phần', quantity: 1, unitPrice: 40000, status: 'Completed' }] };
     const payment = { paymentId: 9, orderId: 80, paymentMethod: 'Cash', status: 'Paid', amount: 50000, transactionCode: 'TEST-9' };
     const api = {
-        asyncget(route) {
+        async get(route) {
             calls.push(route);
             if (server.hold) await server.hold;
             if (route.startsWith('/payments?')) {
@@ -66,7 +66,10 @@ async function page({ empty = true, failQueue = false, failLedger = false, hold 
                 return { items: !server.empty && selected ? [copy(order)] : [], total: !server.empty && selected ? 1 : 0, readyTotal: server.empty ? 0 : 1, kitchenTotal: 0 };
             }
             if (route === '/cashier-shifts/current') throw Object.assign(new Error('No open shift'), { status: 404 });
-            if (route.startsWith('/payments/order/')) return copy(orderPayments);
+            if (route.startsWith('/payments/order/')) {
+                if (orderPayments) return copy(orderPayments);
+                return paidOrder ? [{ ...payment, orderId: 42, amount: 40000 }] : [];
+            }
             if (route === '/orders/42') return copy(order);
             if (route === '/orders/table/3/bill') return {...copy(order), orderIds: [42], tableNumber: '3', notes: [], items: order.items.map(item => ({...item, lineTotal: 40000 })) };
             throw new Error('Unexpected GET ' + route);

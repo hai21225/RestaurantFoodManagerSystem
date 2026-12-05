@@ -58,7 +58,7 @@ class Element {
     get innerHTML() { return this.html; }
     setAttribute(key, value) { this.attributes.set(key, value); }
     addEventListener(name, handler) { this.handlers.set(name, handler); }
-    emit(name, event = {}) { return this.handlers.get(name) ? .({ preventDefault() {}, ...event }); }
+    emit(name, event = {}) { return this.handlers.get(name) ?.({ preventDefault() {}, ...event }); }
     querySelectorAll(selector) { return selector === ".ticket-list" ? this.lists : []; }
     scrollIntoView() { this.scrolled = true; }
     reset() {}
@@ -71,7 +71,7 @@ const copy = value => JSON.parse(JSON.stringify(value));
 
 function storage() {
     const values = new Map();
-    return { getItem: key => values.get(key) ? ? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+    return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
 }
 async function page({
     fail = false,
@@ -94,10 +94,10 @@ async function page({
     };
     const requests = [],
         writes = [];
-    const tickets = copy(customTickets ? ? (withTicket ?
+    const tickets = copy(customTickets ?? (withTicket ?
         [{ kitchenOrderId: 10, orderId: 42, status: ticketStatus, startedAt, sentAt: '2026-11-12T09:00:00Z', tableNumber: 'TEST', priority: 0 }] : []));
-    const itemsByTicket = copy(customItems ? ? { 10: [{ id: 1, orderItemId: 11, status: itemStatus, preparationStartedAt, quantity: 2, foodName: 'Món đang chờ', sizeName: 'Vừa' }] });
-    const orders = copy(customOrders ? ? { 42: { status: 'SentToKitchen', items: [{ id: 11 }] } });
+    const itemsByTicket = copy(customItems ?? { 10: [{ id: 1, orderItemId: 11, status: itemStatus, preparationStartedAt, quantity: 2, foodName: 'Món đang chờ', sizeName: 'Vừa' }] });
+    const orders = copy(customOrders ?? { 42: { status: 'SentToKitchen', items: [{ id: 11 }] } });
     let failure = fail,
         hold, release, poll, clock, now = currentTime;
     const intervalDelays = [];
@@ -109,7 +109,7 @@ async function page({
     function holdNext() { hold = new Promise(resolve => { release = resolve; }); }
     if (loading) holdNext();
     const api = {
-        asyncget(route) {
+        async get(route) {
             requests.push(route);
             if (hold) await hold;
             if (failure) throw new Error('Máy chủ gặp lỗi.');
@@ -118,7 +118,7 @@ async function page({
                 const rows = tickets.filter(t => (q.get('priority') !== 'high' || t.priority > 0) && (q.get('priority') !== 'normal' || t.priority === 0) &&
                     [t.tableNumber, context.window.restaurantOrderSubmitters.identity(t).name, ...(itemsByTicket[t.kitchenOrderId] || []).map(i => i.foodName)].join(' ').includes(q.get('search') || ''));
                 rows.sort((a, b) => context.window.restaurantPreparationTiming.compareTickets(a, b, q.get('sort') || 'oldest'));
-                const waiting = tickets.filter(t => !['Paid', 'Cancelled'].includes(orders[t.orderId] ? .status)).flatMap(t => (itemsByTicket[t.kitchenOrderId] || []).filter(i => i.status === 'Pending').map(i => ({ t, i })));
+                const waiting = tickets.filter(t => !['Paid', 'Cancelled'].includes(orders[t.orderId] ?.status)).flatMap(t => (itemsByTicket[t.kitchenOrderId] || []).filter(i => i.status === 'Pending').map(i => ({ t, i })));
                 return { items: copy(rows), total: rows.length, pending: { count: waiting.length, quantity: waiting.reduce((n, r) => n + r.i.quantity, 0), oldest: waiting.map(r => r.t.sentAt).sort()[0] } };
             }
             const focusMatch = route.match(/^\/management\/kitchen\/orders\/(\d+)$/);
@@ -139,7 +139,7 @@ async function page({
             const item = itemsByTicket[ticket.kitchenOrderId].find(item => item.id === Number(receive[1]));
             item.status = 'Preparing';
             ticket.status = 'Preparing';
-            ticket.startedAt || = '2026-11-12T10:05:00Z';
+            ticket.startedAt ||= '2026-11-12T10:05:00Z';
             orders[ticket.orderId].status = 'Preparing';
             return null; // Chỉ mutate fixture trong bộ nhớ; không có server/database.
         }
@@ -378,7 +378,7 @@ function laneHtml(p, key) {
 }
 
 function lineHtml(p, id) {
-    return p.node('#kitchenBoard').innerHTML.match(new RegExp(`<li\\b[^>]*data-kitchen-line="${id}"[^>]*>([\\s\\S]*?)<\\/li>`)) ? .[1] || '';
+    return p.node('#kitchenBoard').innerHTML.match(new RegExp(`<li\\b[^>]*data-kitchen-line="${id}"[^>]*>([\\s\\S]*?)<\\/li>`)) ?.[1] || '';
 }
 
 function ticketOrder(p, key = 'pending') {

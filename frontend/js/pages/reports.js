@@ -3,7 +3,7 @@
         const { ReportingSession, periods } = window.restaurantReporting;
         const session = new ReportingSession({ api: window.restaurantApi, auth, paged: true });
         const $ = (id) => document.getElementById(id);
-        const esc = (value) => String(value ? ? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+        const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
         const money = (value) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ`;
         const utc = (value) => new Date(/[zZ]$|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
         const date = (value) => utc(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -15,7 +15,7 @@
             $("reportNotice").classList.toggle("is-error", error); }
 
         function selectBucket(index) {
-            const group = session.report ? .groups[index];
+            const group = session.report ?.groups[index];
             if (!group) return;
             selectedBucket = index;
             $("reportChart").querySelectorAll("[data-bucket]").forEach((button) => {

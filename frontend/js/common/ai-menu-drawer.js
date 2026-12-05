@@ -3,7 +3,7 @@
         let floating;
         let contextLoaded = false;
         const changedFields = new Set();
-        const esc = (value) => String(value ? ? "").replace(/[&<>"']/g, (c) => ({
+        const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
             "&": "&amp;",
             "<": "&lt;",
             ">": "&gt;",
@@ -32,7 +32,7 @@
         };
 
         function applyConversation(details) {
-            const messages = details ? .messages || [];
+            const messages = details ?.messages || [];
             state.turns = messages.filter((message) => message.status === "Completed" || message.status === "Failed")
                 .map((message) => ({
                     id: message.id,
@@ -43,9 +43,9 @@
                 }));
             const latest = [...messages].reverse().find((message) => message.messageRole === "assistant" && message.responsePayloadJson);
             state.lastCombo = latest ? JSON.parse(latest.responsePayloadJson) : null;
-            const context = details ? .contextStateJson ? JSON.parse(details.contextStateJson) : {};
+            const context = details ?.contextStateJson ? JSON.parse(details.contextStateJson) : {};
             state.partySize = context.partySize || 2;
-            state.budget = context.budget ? ? "";
+            state.budget = context.budget ?? "";
             state.excluded = new Set(context.excludedAllergens || []);
             changedFields.clear();
             const dialog = document.getElementById("aiMenuDrawer");
@@ -187,9 +187,9 @@
             dialog.querySelector("#aiMenuComboContainer").addEventListener("click", (e) => {
                 const button = e.target.closest("[data-ai-choose-size]");
                 if (!button || state.busy) return;
-                const items = state.lastCombo ? .resultFormat === "recommendations" ?
-                    state.lastCombo.recommendations : state.lastCombo ? .suggestedItems;
-                const item = items ? .find((entry) => entry.sizeId === Number(button.dataset.aiChooseSize));
+                const items = state.lastCombo ?.resultFormat === "recommendations" ?
+                    state.lastCombo.recommendations : state.lastCombo ?.suggestedItems;
+                const item = items ?.find((entry) => entry.sizeId === Number(button.dataset.aiChooseSize));
                 if (item) chooseDish(item);
 
             });
@@ -212,7 +212,7 @@
 
         async function chooseDish(item) {
             const { adapter } = getCartAdapter();
-            if (!adapter ? .canAdd()) {
+            if (!adapter ?.canAdd()) {
                 showToast("Hãy chọn bàn sẵn sàng hoặc xác nhận mã QR bàn trước khi chọn món.", true);
                 return;
             }

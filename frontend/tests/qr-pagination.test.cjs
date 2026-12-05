@@ -20,7 +20,7 @@ async function openQrPage({ rejectQr = false, resolvedTableId = 1 } = {}) {
     const node = id => { assert.ok(nodes.has(id), `HTML contains ${id}`); return nodes.get(id); };
     const calls = [];
     const api = {
-        asyncget(route) {
+        async get(route) {
             calls.push(route);
             if (route.startsWith('/public/tables/resolve-qr')) {
                 if (rejectQr) throw new Error('Mã QR bàn không hợp lệ');

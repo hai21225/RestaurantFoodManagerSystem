@@ -1,6 +1,6 @@
 (function() {
         const $ = (selector) => document.querySelector(selector);
-        const esc = (value) => String(value ? ? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
         const money = (value) => typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("vi-VN")}đ` : "—";
         const api = window.restaurantApi;
         const auth = window.restaurantAuth;
@@ -33,7 +33,7 @@
         };
 
         function normalizeSearch(value) {
-            return String(value ? ? "").toLocaleLowerCase("vi-VN").normalize("NFD")
+            return String(value ?? "").toLocaleLowerCase("vi-VN").normalize("NFD")
                 .replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d")
                 .replace(/[^a-z0-9]+/g, " ").trim();
         }
@@ -50,8 +50,8 @@
         }
 
         function renderHeaderActions() {
-            const user = auth ? .getUser();
-            if (!user || user.roles ? .every((role) => role === "Customer")) {
+            const user = auth ?.getUser();
+            if (!user || user.roles ?.every((role) => role === "Customer")) {
                 $("#publicHeaderActions").innerHTML = guestHeaderActions;
                 return;
             }

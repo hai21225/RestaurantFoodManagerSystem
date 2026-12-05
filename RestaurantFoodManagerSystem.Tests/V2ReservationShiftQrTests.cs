@@ -277,17 +277,11 @@ public sealed class V2ReservationShiftQrTests : TestBase
     [Fact]
     public async Task SeatedReservation_AllowsOrderWithoutReservationId_AndLinksOrder()
     {
-//<<<<<<< HEAD
-        var table = Db.RestaurantTables.First();
-        var size = Db.FoodSizes.First();
-        CurrentUser.UserId = Db.Users.First().Id;
-//=======
-//        var scenario = SeedOrderScenario();
-//        var table = scenario.Table;
-//        var size = scenario.Size;
-//        var customer = SeedUser();
-//        CurrentUser.UserId = customer.Id;
-//>>>>>>> dong
+        var scenario = SeedOrderScenario();
+        var table = scenario.Table;
+        var size = scenario.Size;
+        var customer = SeedUser();
+        CurrentUser.UserId = customer.Id;
         CurrentUser.RoleList.Clear();
         CurrentUser.RoleList.Add(AuthPolicies.Roles.Customer);
 
