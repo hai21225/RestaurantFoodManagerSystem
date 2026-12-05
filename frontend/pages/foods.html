@@ -1,25 +1,23 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quản lý món ăn - Restaurant Food Manager</title>
+    <title>Quản lý món ăn - DongHai</title>
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
-    <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
+    <link rel="stylesheet" href="../css/components.css?v=donghai1">
     <link rel="stylesheet" href="../css/pages/foods.css?v=20261111-food-layout2">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
     <link rel="stylesheet" href="../css/pages/warehouse-sahara.css?v=20261112-stitch-layout3">
 </head>
+
 <body class="service-workspace warehouse-sahara service-workspace--foods">
     <div class="app-shell">
         <aside class="sidebar" aria-label="Điều hướng chính">
             <div class="brand">
-                <span class="brand-mark" aria-hidden="true">RF</span>
-                <div>
-                    <strong>Restaurant</strong>
-                    <span>POS nội bộ</span>
-                </div>
+                <img src="../assets/brand/dong-hai-logo.svg" width="138" height="38" alt="Đông Hải">
             </div>
 
             <nav class="main-nav">
@@ -81,22 +79,22 @@
                                 <span id="visibleFoodCount">0 món</span>
                             </div>
 
-                    <section class="foods-toolbar" aria-label="Bộ lọc món ăn">
-                        <label class="search-box">
+                            <section class="foods-toolbar" aria-label="Bộ lọc món ăn">
+                                <label class="search-box">
                             <span>Tìm món</span>
                             <input type="search" id="foodSearchInput" placeholder="Nhập tên món hoặc mã món">
                         </label>
 
-                        <label class="filter-group">
+                                <label class="filter-group">
                             <span>Danh mục</span>
                             <select id="categoryFilters"></select>
                         </label>
 
-                        <label class="filter-group">
+                                <label class="filter-group">
                             <span>Trạng thái</span>
                             <select id="statusFilters"></select>
                         </label>
-                    </section>
+                            </section>
                             <div class="food-register-heading" aria-hidden="true"><span>Món ăn</span><span>Danh mục</span><span>Giá bán</span><span>Trạng thái</span></div>
                             <p id="foodListNotice" class="ui-message" role="status"></p>
                             <div class="food-list data-list-container" id="foodList" tabindex="0" role="region" aria-label="Danh sách món ăn"></div>
@@ -255,11 +253,12 @@
 
     <script src="../js/common/auth.js?v=20261201-ten3"></script>
     <script src="../js/common/api.js?v=20261201-ten3"></script>
-    <script src="../js/common/navigation.js?v=20261201-ten3"></script>
+    <script src="../js/common/navigation.js?v=20261204-qr-entry1"></script>
     <script src="../js/common/dialogs.js?v=20261201-ten3"></script>
     <script src="../js/common/food-units.js?v=20261201-ten3"></script>
     <script src="../js/common/food-sizes.js?v=20261201-ten3"></script>
     <script src="../js/data/foods.data.js?v=20261201-ten3"></script>
     <script src="../js/pages/foods.js?v=20261201-ten3"></script>
 </body>
+
 </html>

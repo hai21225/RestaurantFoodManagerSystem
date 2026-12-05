@@ -1,35 +1,84 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chọn bàn - Restaurant Food Manager</title>
+    <title>Chọn bàn - DongHai</title>
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
-    <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
+    <link rel="stylesheet" href="../css/components.css?v=donghai1">
     <link rel="stylesheet" href="../css/pages/tables.css?v=20261110-tables-clean">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
+    <link rel="stylesheet" href="../css/pages/table-qr.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
     <style>
-        .tables-summary { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
-        .restaurant-table-card.status-reserved { background: #fff7e6; border-color: #f59e0b; }
-        .status.status-reserved { background: #fef3c7; color: #92400e; }
-        .table-card-res-note { font-size: 12px; color: #92400e; line-height: 1.35; }
-        .table-card-overdue { display: inline-block; padding: 2px 6px; border-radius: 999px; background: #fde8e8; color: #9b1c1c; font-size: 11px; font-weight: 700; }
-        .reservation-detail-box { display: grid; gap: 8px; padding: 12px; border: 1px solid #f59e0b; border-radius: 8px; background: #fffbeb; font-size: 13px; }
-        .reservation-detail-box strong { color: #92400e; }
-        .reservation-detail-row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-        .reservation-overdue-alert { padding: 6px 10px; border-radius: 6px; background: #fde8e8; color: #9b1c1c; font-weight: 700; font-size: 12px; }
+        .tables-summary {
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        }
+        
+        .restaurant-table-card.status-reserved {
+            background: #fff7e6;
+            border-color: #f59e0b;
+        }
+        
+        .status.status-reserved {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        
+        .table-card-res-note {
+            font-size: 12px;
+            color: #92400e;
+            line-height: 1.35;
+        }
+        
+        .table-card-overdue {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 999px;
+            background: #fde8e8;
+            color: #9b1c1c;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        
+        .reservation-detail-box {
+            display: grid;
+            gap: 8px;
+            padding: 12px;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            background: #fffbeb;
+            font-size: 13px;
+        }
+        
+        .reservation-detail-box strong {
+            color: #92400e;
+        }
+        
+        .reservation-detail-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .reservation-overdue-alert {
+            padding: 6px 10px;
+            border-radius: 6px;
+            background: #fde8e8;
+            color: #9b1c1c;
+            font-weight: 700;
+            font-size: 12px;
+        }
     </style>
 </head>
+
 <body class="service-workspace service-workspace--tables">
     <div class="app-shell">
         <aside class="sidebar" aria-label="Điều hướng chính">
             <div class="brand">
-                <span class="brand-mark" aria-hidden="true">RF</span>
-                <div>
-                    <strong>Restaurant</strong>
-                    <span>POS nội bộ</span>
-                </div>
+                <img src="../assets/brand/dong-hai-logo.svg" width="138" height="38" alt="Đông Hải">
             </div>
 
             <nav class="main-nav">
@@ -65,29 +114,30 @@
                     <div class="tables-layout">
                         <section class="panel table-board" aria-labelledby="tables-title">
                             <div class="panel-header">
-                                <div class="table-board-title"><h2 id="tables-title">Sơ đồ bàn</h2><span id="visibleTableCount">0 bàn</span></div>
+                                <div class="table-board-title">
+                                    <h2 id="tables-title">Sơ đồ bàn</h2><span id="visibleTableCount">0 bàn</span></div>
                                 <div class="heading-actions">
                                     <button class="secondary-action" type="button" id="refreshTablesButton">Làm mới</button>
                                     <button class="secondary-action" type="button" id="manageTablesButton" hidden>Sửa bàn / Khu vực</button>
                                     <button class="primary-action" type="button" id="addTableButton" hidden>Thêm bàn</button>
                                 </div>
                             </div>
-                    <div class="service-table-overview">
-                    <div class="tables-summary" id="tablesSummary" aria-label="Thống kê trạng thái bàn"></div>
+                            <div class="service-table-overview">
+                                <div class="tables-summary" id="tablesSummary" aria-label="Thống kê trạng thái bàn"></div>
 
-                    <section class="panel tables-toolbar" aria-label="Bộ lọc bàn">
-                        <label class="filter-group">
+                                <section class="panel tables-toolbar" aria-label="Bộ lọc bàn">
+                                    <label class="filter-group">
                             <span>Khu vực</span>
                             <select id="areaFilters"></select>
                         </label>
 
-                        <label class="filter-group">
+                                    <label class="filter-group">
                             <span>Trạng thái</span>
                             <select id="statusFilters"></select>
                         </label>
-                    </section>
+                                </section>
 
-                    </div>
+                            </div>
 
                             <p id="tableListNotice" class="ui-message" role="status"></p>
                             <nav class="list-pagination" aria-label="Phân trang sơ đồ bàn"><button class="secondary-action" type="button" id="tablesPrev">Trang trước</button><span id="tablesPage" role="status"></span><button class="secondary-action" type="button" id="tablesNext">Trang sau</button></nav>
@@ -163,9 +213,12 @@
     <script src="../js/common/auth.js?v=20261201-ten3"></script>
     <script src="../js/common/api.js?v=20261201-ten3"></script>
     <script src="../js/common/realtime.js?v=20261201-ten3"></script>
-    <script src="../js/common/navigation.js?v=20261201-ten3"></script>
+    <script src="../js/common/navigation.js?v=20261204-qr-entry1"></script>
     <script src="../js/common/dialogs.js?v=20261201-ten3"></script>
     <script src="../js/data/tables.data.js?v=20261201-ten3"></script>
-    <script src="../js/pages/tables.js?v=20261201-ten3"></script>
+    <script src="../js/vendor/qrcode-generator.js?v=2.0.4"></script>
+    <script src="../js/common/table-qr.js?v=donghai1"></script>
+    <script src="../js/pages/tables.js?v=20261204-qr1"></script>
 </body>
+
 </html>

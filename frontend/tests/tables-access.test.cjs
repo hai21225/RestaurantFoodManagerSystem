@@ -33,7 +33,7 @@ async function page(initialRoles, initiallyAllowed = true) {
     const events = new Map();
     const writes = [];
     const rows = [
-        { tableId: 3, tableNumber: 'THỬ 03', areaId: 1, areaName: 'Sảnh thử', capacity: 4, isActive: true, status: 'Available' },
+        { tableId: 3, tableNumber: 'THỬ 03', qrToken: 'fixture-token-table-3', areaId: 1, areaName: 'Sảnh thử', capacity: 4, isActive: true, status: 'Available' },
         { tableId: 4, tableNumber: 'THỬ 04', areaId: 1, areaName: 'Sảnh thử', capacity: 4, isActive: true, status: 'Occupied' },
         { tableId: 5, tableNumber: 'THỬ 05', areaId: 1, areaName: 'Sảnh thử', capacity: 4, isActive: false, status: 'Available' }
     ];
@@ -120,6 +120,21 @@ test('Phục vụ không mở form quản lý và không gửi POST/PATCH/DELETE
     assert.equal(p.node('#tableDialog').open, false);
     assert.equal(p.node('#tableLifecycleDialog').open, false);
     assert.equal(p.writes.length, 0);
+});
+
+test('Xem QR trên màn bàn giữ đúng token từ API, không gửi lệnh tạo lại mã', async () => {
+    const p = await page(['Waiter']), opened = [];
+    p.window.restaurantTableQr = { open: table => opened.push(table) };
+    assert.match(p.node('#selectedTable').innerHTML, /view-table-qr/);
+    await p.action('view-table-qr');
+    assert.equal(opened.length, 1);
+    assert.equal(opened[0].tableId, 3);
+    assert.equal(opened[0].qrToken, 'fixture-token-table-3');
+    assert.equal(opened[0].tableNumber, 'THỬ 03');
+    assert.equal(p.writes.length, 0);
+    p.changeRoles(['Chef'], false);
+    await p.action('view-table-qr');
+    assert.equal(opened.length, 1);
 });
 
 test('Admin vẫn thêm bàn và bảo trì theo API hiện có', async () => {

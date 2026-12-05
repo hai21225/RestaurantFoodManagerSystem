@@ -5,7 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const context = { window: {}, Date };
-for (const file of ["preparation-timing.js", "kitchen-printing.js"]) vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/common", file), "utf8"), context);
+for (const file of ["order-submitters.js", "preparation-timing.js", "kitchen-printing.js"]) vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/common", file), "utf8"), context);
 const { renderSlip } = context.window.restaurantKitchenPrinting;
 const generatedAt = Date.parse("2026-11-12T05:12:03Z");
 const item = (id, status, foodName, quantity = 1) => ({ id, status, foodName, quantity, sizeName: "Vừa", toppings: [] });
@@ -14,10 +14,22 @@ const ticket = () => ({ kitchenOrderId: 10, orderId: 42, tableNumber: "B3", sent
     order: { orderId: 42, note: "Ưu tiên món cho trẻ em", items: [item(99, "Pending", "MÓN THUỘC PHIẾU KHÁC")] },
     items: [item(1, "Pending", "Cơm gà", 2), item(2, "Preparing", "Canh chua", 3), item(3, "Ready", "Món đã sẵn sàng"), item(4, "Completed", "Món đã hoàn tất"), { ...item(5, "Cancelled", "Món đã hủy"), cancelReason: "Khách đổi món" }] });
 
+test("every dish slip repeats the persisted source; legacy tickets never infer it from waiterName", () => {
+    for (const [type, label] of [["Customer", "Khách hàng"], ["Staff", "Nhân viên"], [null, "Người gửi"]]) {
+        const source = { ...ticket(), submittedByType: type, submittedByName: "Ngọc Đông", waiterName: "Sai nguồn cũ" };
+        const rows = slips(renderSlip(source, { generatedAt }));
+        assert.equal(rows.length, 2);
+        for (const html of rows) {
+            assert.match(html, new RegExp(`<dt>${label}</dt><dd>${type ? "Ngọc Đông" : "Chưa xác định"}</dd>`));
+            assert.doesNotMatch(html, /Sai nguồn cũ/);
+        }
+    }
+});
+
 test("each active dish gets an independent slip with its actual quantity instead of a combined kitchen list", () => {
     const source = ticket(), before = JSON.stringify(source);
     const html = renderSlip(source, { generatedAt });
-    assert.match(html, /PHIẾU BẾP/);
+    assert.match(html, /Phiếu bếp · DongHai/);
     assert.match(html, /Bàn B3/);
     assert.doesNotMatch(html, /MÓN CẦN LÀM|CHỜ NHẬN|ĐANG CHẾ BIẾN/);
     assert.match(html, /2 phiếu món riêng/);

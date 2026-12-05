@@ -1,0 +1,63 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: db
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=YourStrong!Passw0rd
+    volumes:
+      - sql_data:/var/opt/mssql
+    networks:
+      - donghainet
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$${SA_PASSWORD}\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SELECT 1' -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  frontend:
+    image: haint21/restaurant-frontend:latest
+    environment:
+      BACKEND_BASE_URL: "${BACKEND_BASE_URL:-http://backend:8080}"
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - donghainet
+    restart: unless-stopped
+
+  backend:
+    image: haint21/restaurant-backend:latest
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - Auth__Enforce=true
+      - Authentication__Jwt__Issuer=RestaurantFoodManagerSystem
+      - Authentication__Jwt__Audience=RestaurantFoodManagerSystem
+      - Authentication__Jwt__Key="${Authentication__Jwt__Key:?Set a JWT signing key of at least 32 bytes}"
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=RestaurantFoodManagerDocker;User ID=sa;Password=YourStrong!Passw0rd;Encrypt=True;TrustServerCertificate=True;
+      - Database__MigrateOnStartup=true
+      - Database__SeedOnStartup=true
+      - Payments__Provider=Mock
+      - Ai__RuntimeConfigPath=/app/data/ai-runtime-config.json
+      - QWEN_BASE_URL=https://composure-enigmatic-sternness.ngrok-free.dev/v1
+      - QWEN_MODEL=Qwen/Qwen3.8-27B
+      - QWEN_API_KEY=key-is-secret
+    volumes:
+      - ai_config:/app/data
+    networks:
+      - donghainet
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+
+volumes:
+  ai_config:
+  sql_data:
+
+networks:
+  donghainet:
+    driver: bridge

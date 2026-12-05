@@ -1,18 +1,23 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
-    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kho hàng - Restaurant Food Manager</title>
-    <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1"><link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
-    <link rel="stylesheet" href="../css/components.css?v=20261109-role-review"><link rel="stylesheet" href="../css/pages/management.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kho hàng - DongHai</title>
+    <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
+    <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
+    <link rel="stylesheet" href="../css/components.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/management.css">
     <link rel="stylesheet" href="../css/pages/warehouse.css?v=20261101-f6">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
     <link rel="stylesheet" href="../css/pages/warehouse-sahara.css?v=20261112-stitch-layout3">
 </head>
+
 <body class="warehouse-page service-workspace warehouse-sahara service-workspace--inventory">
     <div class="app-shell">
         <aside class="sidebar" aria-label="Điều hướng chính">
-            <div class="brand"><span class="brand-mark" aria-hidden="true">RF</span><div><strong>Restaurant</strong><span>POS nội bộ</span></div></div>
+            <div class="brand"><img src="../assets/brand/dong-hai-logo.svg" width="138" height="38" alt="Đông Hải"></div>
             <nav class="main-nav">
                 <button class="nav-item" type="button" data-page="../index.html">Tổng quan</button>
                 <button class="nav-item" type="button" data-page="tables.html">Bàn ăn</button>
@@ -28,13 +33,28 @@
             </nav>
         </aside>
         <div class="workspace">
-            <header class="topbar"><div><p class="eyebrow">Nghiệp vụ kho</p><h1>Kho hàng</h1></div><div class="operator"><span class="operator-role">Nhân viên kho</span><strong>Chưa đăng nhập</strong></div></header>
+            <header class="topbar">
+                <div>
+                    <p class="eyebrow">Nghiệp vụ kho</p>
+                    <h1>Kho hàng</h1>
+                </div>
+                <div class="operator"><span class="operator-role">Nhân viên kho</span><strong>Chưa đăng nhập</strong></div>
+            </header>
             <main class="content">
                 <section aria-labelledby="pageTitle">
-                    <div class="section-heading"><div><p class="eyebrow">Tồn kho hiện tại</p><h2 id="pageTitle">Nguyên liệu &amp; biến động kho</h2></div><div class="warehouse-actions"><a class="secondary-action" href="recipes.html?tab=ingredients">Danh mục nguyên liệu</a><button class="secondary-action" id="warehouseRefresh" type="button">Làm mới</button><button class="primary-action" data-page="purchases.html" type="button">Tạo phiếu nhập</button></div></div>
+                    <div class="section-heading">
+                        <div>
+                            <p class="eyebrow">Tồn kho hiện tại</p>
+                            <h2 id="pageTitle">Nguyên liệu &amp; biến động kho</h2>
+                        </div>
+                        <div class="warehouse-actions"><a class="secondary-action" href="recipes.html?tab=ingredients">Danh mục nguyên liệu</a><button class="secondary-action" id="warehouseRefresh" type="button">Làm mới</button><button class="primary-action" data-page="purchases.html"
+                                type="button">Tạo phiếu nhập</button></div>
+                    </div>
                     <p id="uiMessage" class="ui-message" role="status"></p>
                     <section class="warehouse-pending" id="warehousePending" hidden aria-label="Đối chiếu thao tác kho">
-                        <p id="warehousePendingSummary"></p><div class="warehouse-actions"><button class="secondary-action" type="button" id="warehouseReview">Tải dữ liệu để đối chiếu</button><button class="secondary-action" type="button" id="warehouseAck" hidden>Đã đối chiếu, tiếp tục</button><a id="warehousePendingLink" href="purchases.html" hidden>Mở màn hình đối chiếu</a></div>
+                        <p id="warehousePendingSummary"></p>
+                        <div class="warehouse-actions"><button class="secondary-action" type="button" id="warehouseReview">Tải dữ liệu để đối chiếu</button><button class="secondary-action" type="button" id="warehouseAck" hidden>Đã đối chiếu, tiếp tục</button><a id="warehousePendingLink"
+                                href="purchases.html" hidden>Mở màn hình đối chiếu</a></div>
                     </section>
                     <div class="warehouse-workspace-bar">
                         <div class="warehouse-view-tabs" role="tablist" aria-label="Nghiệp vụ kho">
@@ -44,25 +64,31 @@
                         <div class="warehouse-inline-summary" id="inventorySummary"></div>
                     </div>
                     <section id="stockWorkspace" role="tabpanel" aria-labelledby="stockTab">
-                    <div class="inventory-workbench">
-                    <section class="panel inventory-stock-panel" aria-labelledby="inventoryTitle">
-                    <div class="panel-header"><h3 id="inventoryTitle">Danh sách tồn kho</h3><span id="inventoryCount">0 nguyên liệu</span></div>
-                    <div class="management-toolbar" aria-label="Bộ lọc tồn kho">
-                        <label class="field"><span class="field-label">Tìm nguyên liệu</span><input id="inventorySearch" type="search" placeholder="Tên hoặc mã nguyên liệu"></label>
-                        <label class="field"><span class="field-label">Danh sách</span><select id="inventoryView"><option value="all">Tất cả tồn kho</option><option value="low">Cần kho xử lý</option><option value="Spoiled">Đánh dấu hỏng</option><option value="OutOfStock">Đánh dấu hết hàng</option></select></label>
-                    </div>
-                        <div class="stock-list-heading" aria-hidden="true"><span>Nguyên liệu</span><span>Tình trạng</span><span>Tồn ghi sổ</span><span>Đơn vị</span><span></span></div>
-                        <div id="inventoryList" class="inventory-stock-list data-list-container" tabindex="0" role="region" aria-label="Danh sách tồn kho"></div><nav class="list-pagination" aria-label="Phân trang tồn kho"><button id="stockPrev" type="button" class="secondary-action">Trang trước</button><span id="stockPage" role="status"></span><button id="stockNext" type="button" class="secondary-action">Trang sau</button></nav>
-                        <p class="warehouse-list-caption">Chọn nguyên liệu để xem tồn, điều chỉnh hoặc tra lịch sử.</p>
-                    </section>
-                    <aside class="panel stock-detail-panel" id="stockDetailPanel" aria-labelledby="stockDetailTitle">
-                        <div class="panel-header"><h3 id="stockDetailTitle">Chi tiết nguyên liệu</h3><button id="closeStockDetail" class="stock-detail-close secondary-action" type="button" aria-label="Đóng chi tiết nguyên liệu">×</button></div>
-                        <div id="stockDetail"><p class="warehouse-empty">Chọn nguyên liệu trong danh sách.</p></div>
-                    </aside>
-                    </div>
+                        <div class="inventory-workbench">
+                            <section class="panel inventory-stock-panel" aria-labelledby="inventoryTitle">
+                                <div class="panel-header">
+                                    <h3 id="inventoryTitle">Danh sách tồn kho</h3><span id="inventoryCount">0 nguyên liệu</span></div>
+                                <div class="management-toolbar" aria-label="Bộ lọc tồn kho">
+                                    <label class="field"><span class="field-label">Tìm nguyên liệu</span><input id="inventorySearch" type="search" placeholder="Tên hoặc mã nguyên liệu"></label>
+                                    <label class="field"><span class="field-label">Danh sách</span><select id="inventoryView"><option value="all">Tất cả tồn kho</option><option value="low">Cần kho xử lý</option><option value="Spoiled">Đánh dấu hỏng</option><option value="OutOfStock">Đánh dấu hết hàng</option></select></label>
+                                </div>
+                                <div class="stock-list-heading" aria-hidden="true"><span>Nguyên liệu</span><span>Tình trạng</span><span>Tồn ghi sổ</span><span>Đơn vị</span><span></span></div>
+                                <div id="inventoryList" class="inventory-stock-list data-list-container" tabindex="0" role="region" aria-label="Danh sách tồn kho"></div>
+                                <nav class="list-pagination" aria-label="Phân trang tồn kho"><button id="stockPrev" type="button" class="secondary-action">Trang trước</button><span id="stockPage" role="status"></span><button id="stockNext" type="button" class="secondary-action">Trang sau</button></nav>
+                                <p class="warehouse-list-caption">Chọn nguyên liệu để xem tồn, điều chỉnh hoặc tra lịch sử.</p>
+                            </section>
+                            <aside class="panel stock-detail-panel" id="stockDetailPanel" aria-labelledby="stockDetailTitle">
+                                <div class="panel-header">
+                                    <h3 id="stockDetailTitle">Chi tiết nguyên liệu</h3><button id="closeStockDetail" class="stock-detail-close secondary-action" type="button" aria-label="Đóng chi tiết nguyên liệu">×</button></div>
+                                <div id="stockDetail">
+                                    <p class="warehouse-empty">Chọn nguyên liệu trong danh sách.</p>
+                                </div>
+                            </aside>
+                        </div>
                     </section>
                     <section class="panel warehouse-panel" id="ledgerSection" role="tabpanel" aria-labelledby="ledgerTab" hidden>
-                        <div class="panel-header"><h3 id="ledgerTitle">Lịch sử biến động kho</h3><span>Thời gian theo giờ Việt Nam</span></div>
+                        <div class="panel-header">
+                            <h3 id="ledgerTitle">Lịch sử biến động kho</h3><span>Thời gian theo giờ Việt Nam</span></div>
                         <form id="ledgerFilters" class="warehouse-filters">
                             <label class="field"><span>Nguyên liệu</span><input id="ledgerIngredient" name="ingredientId" type="number" min="1" step="1" placeholder="Mã nguyên liệu, để trống xem tất cả"></label>
                             <label class="field"><span>Loại biến động</span><select name="type"><option value="">Tất cả</option><option value="Sale">Xuất cho đơn</option><option value="Purchase">Nhận hàng</option><option value="AdjustmentIn">Điều chỉnh tăng</option><option value="AdjustmentOut">Điều chỉnh giảm</option><option value="Wastage">Hao hụt</option></select></label>
@@ -72,7 +98,22 @@
                             <button class="secondary-action" type="submit">Lọc lịch sử</button>
                         </form>
                         <p class="warehouse-scroll-hint">Vuốt ngang bảng để xem đầy đủ chứng từ và lý do.</p>
-                        <div class="warehouse-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng lịch sử biến động kho, có thể cuộn ngang"><table class="warehouse-table"><thead><tr><th>Thời điểm</th><th>Nguyên liệu</th><th>Loại</th><th>Lượng</th><th>Trước → Sau</th><th>Chứng từ / Lý do</th><th>Người tạo</th></tr></thead><tbody id="ledgerRows"></tbody></table></div>
+                        <div class="warehouse-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng lịch sử biến động kho, có thể cuộn ngang">
+                            <table class="warehouse-table">
+                                <thead>
+                                    <tr>
+                                        <th>Thời điểm</th>
+                                        <th>Nguyên liệu</th>
+                                        <th>Loại</th>
+                                        <th>Lượng</th>
+                                        <th>Trước → Sau</th>
+                                        <th>Chứng từ / Lý do</th>
+                                        <th>Người tạo</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ledgerRows"></tbody>
+                            </table>
+                        </div>
                         <div class="warehouse-pagination"><button class="secondary-action" type="button" id="ledgerPrev">Trang trước</button><span id="ledgerPage"></span><button class="secondary-action" type="button" id="ledgerNext">Trang sau</button></div>
                     </section>
                 </section>
@@ -81,14 +122,20 @@
     </div>
     <dialog class="form-dialog" id="adjustDialog" aria-labelledby="adjustTitle">
         <form class="dialog-form" id="adjustForm">
-            <h2 id="adjustTitle">Điều chỉnh tồn kho</h2><p id="adjustCurrent"></p>
+            <h2 id="adjustTitle">Điều chỉnh tồn kho</h2>
+            <p id="adjustCurrent"></p>
             <label class="form-field"><span>Lượng tăng / giảm</span><input id="adjustQuantity" name="quantity" type="number" step="0.001" min="-1000000" max="1000000" required placeholder="Ví dụ: -1.25 hoặc 2"></label>
             <label class="form-field"><span>Lý do điều chỉnh</span><textarea name="note" id="adjustNote" rows="3" maxlength="500" required></textarea></label>
             <p id="adjustMessage" class="form-message" role="alert"></p>
             <div class="dialog-actions"><button class="secondary-action" type="button" id="closeAdjust">Quay lại</button><button class="primary-action" type="submit" id="adjustSubmit">Xác nhận điều chỉnh</button></div>
         </form>
     </dialog>
-    <script src="../js/common/auth.js?v=20261201-ten3"></script><script src="../js/common/api.js?v=20261201-ten3"></script><script src="../js/common/navigation.js?v=20261201-ten3"></script>
-    <script src="../js/common/warehouse-session.js?v=20261201-ten3"></script><script src="../js/common/warehouse-ui.js?v=20261201-ten3"></script><script src="../js/pages/inventory.js?v=20261201-ten3"></script>
+    <script src="../js/common/auth.js?v=20261201-ten3"></script>
+    <script src="../js/common/api.js?v=20261201-ten3"></script>
+    <script src="../js/common/navigation.js?v=20261204-qr-entry1"></script>
+    <script src="../js/common/warehouse-session.js?v=20261201-ten3"></script>
+    <script src="../js/common/warehouse-ui.js?v=20261201-ten3"></script>
+    <script src="../js/pages/inventory.js?v=20261201-ten3"></script>
 </body>
+
 </html>

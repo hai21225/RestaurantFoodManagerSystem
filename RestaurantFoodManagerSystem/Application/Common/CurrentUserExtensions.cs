@@ -59,6 +59,13 @@ public static class CurrentUserExtensions
     {
         var actorId = currentUser.ResolveActorId(bodyValue, logger, fieldName);
 
+        if (currentUser.UserId.HasValue)
+        {
+            // Danh tính đã xác thực không được rơi về người mở đơn khi tài khoản mất hiệu lực.
+            if (actorId > 0 && await db.Users.AnyAsync(u => u.Id == actorId && u.IsActive, ct)) return actorId;
+            throw new UnauthorizedAccessException("Authenticated user is no longer available");
+        }
+
         if (actorId > 0 && await db.Users.AnyAsync(u => u.Id == actorId, ct))
         {
             return actorId;

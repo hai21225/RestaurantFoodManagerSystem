@@ -1,28 +1,26 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Đăng nhập - Restaurant Food Manager</title>
+    <title>Đăng nhập - DongHai</title>
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
-    <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
+    <link rel="stylesheet" href="../css/components.css?v=donghai1">
     <link rel="stylesheet" href="../css/pages/login.css">
     <script src="../js/common/auth.js?v=20261201-ten3" defer></script>
     <script src="../js/common/api.js?v=20261201-ten3" defer></script>
     <script src="../js/common/dialogs.js?v=20261201-ten3" defer></script>
-    <script src="../js/pages/login.js?v=20261201-ten3" defer></script>
+    <script src="../js/pages/login.js?v=20261204-qr-return1" defer></script>
 
-<link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
-<link rel="stylesheet" href="../css/pages/auth-sahara.css?v=20261201-ui1">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/auth-sahara.css?v=20261201-ui1">
 </head>
+
 <body class="login-page service-workspace service-workspace--auth">
     <header class="login-topbar">
-        <div class="login-brand" aria-label="Restaurant - Hệ thống quản lý nhà hàng">
-            <span class="login-brand-mark" aria-hidden="true">RF</span>
-            <div class="login-brand-name">
-                <strong>Restaurant</strong>
-                <span>Quản lý nhà hàng</span>
-            </div>
+        <div class="login-brand" aria-label="Đông Hải - Hệ thống quản lý nhà hàng">
+            <img src="../assets/brand/dong-hai-logo.svg" width="152" height="42" alt="Đông Hải">
         </div>
         <span class="login-staff-label">Cổng nhân viên</span>
     </header>
@@ -42,22 +40,15 @@
 
                         <div class="login-field">
                             <label for="loginUsername">Tên đăng nhập hoặc email</label>
-                            <input id="loginUsername" type="text" autocomplete="username"
-                                autocapitalize="none" spellcheck="false" maxlength="128"
-                                placeholder="Nhập tên đăng nhập hoặc email" required
-                                aria-describedby="usernameError" aria-invalid="false">
+                            <input id="loginUsername" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="128" placeholder="Nhập tên đăng nhập hoặc email" required aria-describedby="usernameError" aria-invalid="false">
                             <p id="usernameError" class="login-field-error"></p>
                         </div>
 
                         <div class="login-field">
                             <label for="loginPassword">Mật khẩu</label>
                             <div class="login-password-field">
-                                <input id="loginPassword" type="password" autocomplete="current-password"
-                                    maxlength="128" placeholder="Nhập mật khẩu" required
-                                    aria-describedby="passwordError" aria-invalid="false">
-                                <button id="togglePassword" class="login-password-toggle" type="button"
-                                    aria-label="Hiện mật khẩu" aria-controls="loginPassword"
-                                    aria-pressed="false" title="Hiện mật khẩu">
+                                <input id="loginPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="Nhập mật khẩu" required aria-describedby="passwordError" aria-invalid="false">
+                                <button id="togglePassword" class="login-password-toggle" type="button" aria-label="Hiện mật khẩu" aria-controls="loginPassword" aria-pressed="false" title="Hiện mật khẩu">
                                     <svg class="login-eye" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
                                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -101,9 +92,7 @@
             </div>
 
             <div id="loginSuccess" class="login-success" role="status" hidden>
-                <svg class="login-success-icon" xmlns="http://www.w3.org/2000/svg" width="48" height="48"
-                    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <svg class="login-success-icon" xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                     <circle cx="12" cy="12" r="10" />
                     <path d="m16 9-5.5 5.5L8 12" />
                 </svg>
@@ -115,7 +104,7 @@
     </main>
 
     <footer class="login-footer">
-        <span>Restaurant Food Manager</span>
+        <span>DongHai</span>
         <span>Hệ thống nội bộ</span>
     </footer>
 
@@ -142,4 +131,5 @@
     OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     -->
 </body>
+
 </html>

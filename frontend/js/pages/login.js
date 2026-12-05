@@ -132,6 +132,11 @@
             window.restaurantAuth.setSession(result.data);
             setState("success");
             password.value = "";
+            const target = new URL(window.restaurantAuth.getReturnUrl());
+            if (target.pathname.endsWith("/pages/qr-order.html") && target.searchParams.get("qrToken")?.trim()) {
+                window.location.replace(target.href);
+                return;
+            }
             formView.hidden = true;
             success.hidden = false;
             restart.textContent = "Vào hệ thống";

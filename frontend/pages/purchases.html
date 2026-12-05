@@ -1,24 +1,25 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nhập hàng - Restaurant Food Manager</title>
+    <title>Nhập hàng - DongHai</title>
     <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
     <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
-    <link rel="stylesheet" href="../css/components.css?v=20261109-role-review">
+    <link rel="stylesheet" href="../css/components.css?v=donghai1">
     <link rel="stylesheet" href="../css/pages/management.css">
     <link rel="stylesheet" href="../css/pages/purchases.css">
     <link rel="stylesheet" href="../css/pages/warehouse.css?v=20261101-f6">
-    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=20261201-ten3">
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
     <link rel="stylesheet" href="../css/pages/warehouse-sahara.css?v=20261112-stitch-layout3">
 </head>
+
 <body class="warehouse-page service-workspace warehouse-sahara service-workspace--purchases">
     <div class="app-shell">
         <aside class="sidebar" aria-label="Điều hướng chính">
             <div class="brand">
-                <span class="brand-mark" aria-hidden="true">RF</span>
-                <div><strong>Restaurant</strong><span>POS nội bộ</span></div>
+                <img src="../assets/brand/dong-hai-logo.svg" width="138" height="38" alt="Đông Hải">
             </div>
             <nav class="main-nav">
                 <button class="nav-item" type="button" data-page="../index.html">Tổng quan</button>
@@ -38,17 +39,28 @@
 
         <div class="workspace">
             <header class="topbar">
-                <div><p class="eyebrow">Nghiệp vụ kho</p><h1>Nhập hàng</h1></div>
+                <div>
+                    <p class="eyebrow">Nghiệp vụ kho</p>
+                    <h1>Nhập hàng</h1>
+                </div>
                 <div class="operator"><span class="operator-role">Nhân viên kho</span><strong>Chưa đăng nhập</strong></div>
             </header>
             <main class="content">
                 <section aria-labelledby="pageTitle">
                     <div class="section-heading">
-                        <div><p class="eyebrow">Phiếu nhập</p><h2 id="pageTitle">Danh sách nhập hàng</h2></div>
-                        <div class="warehouse-actions"><a class="secondary-action" href="recipes.html?tab=ingredients">Danh mục nguyên liệu</a><button class="secondary-action" id="warehouseRefresh" type="button">Làm mới</button><button class="primary-action" id="addPurchaseButton" type="button">Tạo phiếu nhập</button></div>
+                        <div>
+                            <p class="eyebrow">Phiếu nhập</p>
+                            <h2 id="pageTitle">Danh sách nhập hàng</h2>
+                        </div>
+                        <div class="warehouse-actions"><a class="secondary-action" href="recipes.html?tab=ingredients">Danh mục nguyên liệu</a><button class="secondary-action" id="warehouseRefresh" type="button">Làm mới</button><button class="primary-action" id="addPurchaseButton"
+                                type="button">Tạo phiếu nhập</button></div>
                     </div>
                     <p id="uiMessage" class="ui-message" role="status"></p>
-                    <section class="warehouse-pending" id="warehousePending" hidden aria-label="Đối chiếu thao tác kho"><p id="warehousePendingSummary"></p><div class="warehouse-actions"><button class="secondary-action" type="button" id="warehouseReview">Tải dữ liệu để đối chiếu</button><button class="secondary-action" type="button" id="warehouseAck" hidden>Đã đối chiếu, tiếp tục</button><a id="warehousePendingLink" href="inventory.html" hidden>Mở màn hình đối chiếu</a></div></section>
+                    <section class="warehouse-pending" id="warehousePending" hidden aria-label="Đối chiếu thao tác kho">
+                        <p id="warehousePendingSummary"></p>
+                        <div class="warehouse-actions"><button class="secondary-action" type="button" id="warehouseReview">Tải dữ liệu để đối chiếu</button><button class="secondary-action" type="button" id="warehouseAck" hidden>Đã đối chiếu, tiếp tục</button><a id="warehousePendingLink"
+                                href="inventory.html" hidden>Mở màn hình đối chiếu</a></div>
+                    </section>
                     <div class="warehouse-workspace-bar">
                         <div class="warehouse-view-tabs" role="tablist" aria-label="Nghiệp vụ nhập hàng">
                             <button id="purchasesTab" type="button" role="tab" aria-controls="purchasesWorkspace" aria-selected="true">Phiếu nhập</button>
@@ -57,23 +69,31 @@
                         <div class="warehouse-inline-summary" id="purchaseSummary"></div>
                     </div>
                     <section id="purchasesWorkspace" role="tabpanel" aria-labelledby="purchasesTab">
-                    <div class="warehouse-purchase-layout">
-                        <section class="panel management-list purchase-list-panel" aria-labelledby="purchaseListTitle">
-                            <div class="panel-header"><h3 id="purchaseListTitle">Phiếu nhập</h3><span id="purchaseCount">0 phiếu</span></div>
-                    <div class="management-toolbar" aria-label="Bộ lọc phiếu nhập">
-                        <label class="field"><span class="field-label">Tìm phiếu nhập</span><input id="purchaseSearch" type="search" placeholder="Mã phiếu hoặc nhà cung cấp"></label>
-                        <label class="field"><span class="field-label">Trạng thái phiếu</span><select id="purchaseStatus"><option value="">Tất cả trạng thái</option><option value="Draft">Nháp</option><option value="Received">Đã nhận hàng</option><option value="Cancelled">Đã hủy</option></select></label>
-                        <label class="field"><span class="field-label">Tháng tạo phiếu</span><input id="purchaseMonth" type="month"></label>
-                    </div>
-                            <div class="purchase-list-heading" aria-hidden="true"><span>Phiếu / Nhà cung cấp</span><span>Trạng thái</span><span>Tổng phiếu</span><span></span></div>
-                            <div id="purchaseList" class="empty-workspace data-list-container" tabindex="0" role="region" aria-label="Danh sách phiếu nhập"><div><strong>Đang tải phiếu nhập</strong></div></div>
-                            <nav class="list-pagination" aria-label="Phân trang phiếu nhập"><button id="purchasePrev" type="button" class="secondary-action">Trang trước</button><span id="purchasePage" role="status"></span><button id="purchaseNext" type="button" class="secondary-action">Trang sau</button></nav>
-                        </section>
-                        <section class="panel warehouse-panel purchase-detail-panel" id="purchaseDetailPanel" aria-labelledby="purchaseDetailTitle"><div class="panel-header"><h3 id="purchaseDetailTitle">Chi tiết phiếu nhập</h3><button class="secondary-action purchase-detail-close" id="closePurchaseDetail" type="button" aria-label="Đóng chi tiết phiếu nhập">×</button></div><div id="purchaseDetail"></div></section>
-                    </div>
+                        <div class="warehouse-purchase-layout">
+                            <section class="panel management-list purchase-list-panel" aria-labelledby="purchaseListTitle">
+                                <div class="panel-header">
+                                    <h3 id="purchaseListTitle">Phiếu nhập</h3><span id="purchaseCount">0 phiếu</span></div>
+                                <div class="management-toolbar" aria-label="Bộ lọc phiếu nhập">
+                                    <label class="field"><span class="field-label">Tìm phiếu nhập</span><input id="purchaseSearch" type="search" placeholder="Mã phiếu hoặc nhà cung cấp"></label>
+                                    <label class="field"><span class="field-label">Trạng thái phiếu</span><select id="purchaseStatus"><option value="">Tất cả trạng thái</option><option value="Draft">Nháp</option><option value="Received">Đã nhận hàng</option><option value="Cancelled">Đã hủy</option></select></label>
+                                    <label class="field"><span class="field-label">Tháng tạo phiếu</span><input id="purchaseMonth" type="month"></label>
+                                </div>
+                                <div class="purchase-list-heading" aria-hidden="true"><span>Phiếu / Nhà cung cấp</span><span>Trạng thái</span><span>Tổng phiếu</span><span></span></div>
+                                <div id="purchaseList" class="empty-workspace data-list-container" tabindex="0" role="region" aria-label="Danh sách phiếu nhập">
+                                    <div><strong>Đang tải phiếu nhập</strong></div>
+                                </div>
+                                <nav class="list-pagination" aria-label="Phân trang phiếu nhập"><button id="purchasePrev" type="button" class="secondary-action">Trang trước</button><span id="purchasePage" role="status"></span><button id="purchaseNext" type="button" class="secondary-action">Trang sau</button></nav>
+                            </section>
+                            <section class="panel warehouse-panel purchase-detail-panel" id="purchaseDetailPanel" aria-labelledby="purchaseDetailTitle">
+                                <div class="panel-header">
+                                    <h3 id="purchaseDetailTitle">Chi tiết phiếu nhập</h3><button class="secondary-action purchase-detail-close" id="closePurchaseDetail" type="button" aria-label="Đóng chi tiết phiếu nhập">×</button></div>
+                                <div id="purchaseDetail"></div>
+                            </section>
+                        </div>
                     </section>
                     <section class="panel warehouse-panel" id="suppliersWorkspace" role="tabpanel" aria-labelledby="suppliersTab" hidden>
-                        <div class="panel-header"><h3 id="supplierListTitle">Nhà cung cấp</h3><button class="secondary-action" id="manageSupplierAdd" type="button">Thêm nhà cung cấp</button></div>
+                        <div class="panel-header">
+                            <h3 id="supplierListTitle">Nhà cung cấp</h3><button class="secondary-action" id="manageSupplierAdd" type="button">Thêm nhà cung cấp</button></div>
                         <div class="management-toolbar"><label class="field"><span class="field-label">Tìm nhà cung cấp</span><input id="supplierSearch" type="search" placeholder="Tên, email hoặc số điện thoại"></label><label class="field"><span class="field-label">Hợp tác</span><select id="supplierStatus"><option value="">Tất cả</option><option value="active">Đang hoạt động</option><option value="inactive">Ngừng hợp tác</option></select></label></div>
                         <div id="supplierList" class="warehouse-cards data-list-container" tabindex="0" role="region" aria-label="Danh sách nhà cung cấp"></div>
                         <nav class="list-pagination" aria-label="Phân trang nhà cung cấp"><button id="supplierPrev" type="button" class="secondary-action">Trang trước</button><span id="supplierPage" role="status"></span><button id="supplierNext" type="button" class="secondary-action">Trang sau</button></nav>
@@ -85,7 +105,10 @@
 
     <dialog id="purchaseDialog" class="form-dialog purchase-dialog" aria-labelledby="purchaseDialogTitle">
         <div class="form-dialog-header">
-            <div><h2 id="purchaseDialogTitle">Tạo phiếu nhập</h2><p>Phiếu mới sẽ được lưu ở trạng thái Nháp.</p></div>
+            <div>
+                <h2 id="purchaseDialogTitle">Tạo phiếu nhập</h2>
+                <p>Phiếu mới sẽ được lưu ở trạng thái Nháp.</p>
+            </div>
             <button class="dialog-close-button" type="button" data-close-purchase-dialog aria-label="Đóng">×</button>
         </div>
         <form id="purchaseForm" class="dialog-form">
@@ -121,7 +144,9 @@
 
     <dialog id="supplierDialog" class="form-dialog" aria-labelledby="supplierDialogTitle">
         <div class="form-dialog-header">
-            <div><h2 id="supplierDialogTitle">Thêm nhà cung cấp</h2></div>
+            <div>
+                <h2 id="supplierDialogTitle">Thêm nhà cung cấp</h2>
+            </div>
             <button class="dialog-close-button" type="button" data-close-supplier-dialog aria-label="Đóng">×</button>
         </div>
         <form id="supplierForm" class="dialog-form">
@@ -139,14 +164,19 @@
         </form>
     </dialog>
     <dialog id="warehouseConfirm" class="form-dialog" aria-labelledby="warehouseConfirmTitle">
-        <form id="warehouseConfirmForm" class="dialog-form"><h2 id="warehouseConfirmTitle"></h2><p id="warehouseConfirmText"></p><div class="dialog-actions"><button class="secondary-action" id="closeWarehouseConfirm" type="button">Quay lại</button><button class="primary-action" type="submit">Xác nhận</button></div></form>
+        <form id="warehouseConfirmForm" class="dialog-form">
+            <h2 id="warehouseConfirmTitle"></h2>
+            <p id="warehouseConfirmText"></p>
+            <div class="dialog-actions"><button class="secondary-action" id="closeWarehouseConfirm" type="button">Quay lại</button><button class="primary-action" type="submit">Xác nhận</button></div>
+        </form>
     </dialog>
 
     <script src="../js/common/auth.js?v=20261201-ten3"></script>
     <script src="../js/common/api.js?v=20261201-ten3"></script>
-    <script src="../js/common/navigation.js?v=20261201-ten3"></script>
+    <script src="../js/common/navigation.js?v=20261204-qr-entry1"></script>
     <script src="../js/common/warehouse-session.js?v=20261201-ten3"></script>
     <script src="../js/common/warehouse-ui.js?v=20261201-ten3"></script>
     <script src="../js/pages/purchases.js?v=20261201-ten3"></script>
 </body>
+
 </html>

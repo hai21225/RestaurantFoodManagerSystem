@@ -21,6 +21,10 @@ public sealed class KitchenOrderResponse
 
     /// <summary>Số món trong phiếu (C-13).</summary>
     public int ItemCount { get; set; }
+    public int? SubmittedByUserId { get; set; }
+    public string? SubmittedByType { get; set; }
+    public string? SubmittedByName { get; set; }
+    public string? SubmissionKind { get; set; }
 
     public static KitchenOrderResponse From(KitchenOrder x) => new()
     {
@@ -30,6 +34,9 @@ public sealed class KitchenOrderResponse
         SentAt = x.SentAt,
         StartedAt = x.StartedAt,
         CompletedAt = x.CompletedAt,
-        Priority = x.Priority
+        Priority = x.Priority,
+        SubmittedByUserId = x.SubmittedByUserId,
+        SubmittedByType = x.SubmittedByType,
+        SubmissionKind = x.SubmissionKind
     };
 }
