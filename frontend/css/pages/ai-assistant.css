@@ -163,6 +163,22 @@
     overflow-wrap: anywhere;
 }
 
+.reporting-page .ai-admin-evidence .revenue-table {
+    min-width: 0;
+    font-size: 13px;
+    overflow-wrap: normal;
+}
+
+.reporting-page .ai-admin-evidence .revenue-table th,
+.reporting-page .ai-admin-evidence .revenue-table td {
+    padding: 8px 6px;
+}
+
+.reporting-page .ai-admin-evidence .revenue-table td:nth-child(2),
+.reporting-page .ai-admin-evidence .revenue-table td:nth-child(3) {
+    white-space: normal;
+}
+
 .ai-admin-evidence #aiAdminMetrics {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
     margin: 0;
