@@ -290,7 +290,10 @@
         const defSize = food.sizes.find((s) => s.isDefault) || food.sizes[0];
         $("#qrSizeOptions").innerHTML = food.sizes.map((s) => `
             <label class="v2-table-item">
-                <span><input type="radio" name="sizeId" value="${s.sizeId}" ${s.sizeId === defSize.sizeId ? "checked" : ""}> ${esc(s.sizeName)}</span>
+                <span class="qr-dish-option">
+                    <input type="radio" name="sizeId" value="${s.sizeId}" ${s.sizeId === defSize.sizeId ? "checked" : ""}>
+                    <span>${esc(s.sizeName)}</span>
+                </span>
                 <strong>${money(s.sizePrice)}</strong>
             </label>`).join("");
         const toppings = food.toppings || [];
@@ -301,7 +304,10 @@
             const stockLabel = outOfStock ? "Hết hàng" : t.stockQuantity != null ? `Còn ${t.stockQuantity}` : (!t.isAvailable ? "Tạm hết" : "");
             return `
             <label class="v2-table-item"${disabled ? ' style="opacity:0.6"' : ""}>
-                <span><input type="checkbox" name="toppingId" value="${t.toppingId}"${disabled ? " disabled" : ""}> ${esc(t.toppingName)}${stockLabel ? ` <small>(${esc(stockLabel)})</small>` : ""}</span>
+                <span class="qr-dish-option">
+                    <input type="checkbox" name="toppingId" value="${t.toppingId}"${disabled ? " disabled" : ""}>
+                    <span>${esc(t.toppingName)}${stockLabel ? ` <small>(${esc(stockLabel)})</small>` : ""}</span>
+                </span>
                 <strong>+${money(t.toppingPrice)}</strong>
             </label>`;
         }).join("");
