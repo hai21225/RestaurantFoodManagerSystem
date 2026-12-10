@@ -489,6 +489,47 @@
     margin-top: 12px;
 }
 
+#qrDishDialog[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+#qrDishForm {
+    min-height: 0;
+    max-height: none;
+    margin-top: 0;
+}
+
+#qrDishForm .v2-field > .v2-card-list {
+    margin-top: 0;
+    gap: 8px;
+}
+
+#qrDishForm .v2-form-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+
+.qr-dish-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#qrDishForm .qr-dish-option input {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}
+
+#qrDishForm .v2-table-item > strong {
+    white-space: nowrap;
+}
+
 .v2-res-card {
     border: 1px solid var(--line);
     border-radius: 12px;
