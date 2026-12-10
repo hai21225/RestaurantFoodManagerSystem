@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,10 +13,12 @@
     <script src="../js/common/auth.js?v=20261201-ten3" defer></script>
     <script src="../js/common/api.js?v=20261201-ten3" defer></script>
     <script src="../js/common/customer-navigation.js?v=20261204-logo1" defer></script>
-    <script src="../js/pages/public-menu.js?v=customer-layout1" defer></script>
+    <script src="../js/pages/public-menu.js?v=20261204-merge-fix1" defer></script>
     <script src="../js/common/ai-conversations.js?v=20261201-ten3" defer></script>
-    <script src="../js/common/ai-floating-chat.js?v=floating-chat2" defer></script><script src="../js/common/ai-menu-drawer.js?v=20261204-qr-entry1" defer></script>
+    <script src="../js/common/ai-floating-chat.js?v=floating-chat2" defer></script>
+    <script src="../js/common/ai-menu-drawer.js?v=20261204-merge-fix1" defer></script>
 </head>
+
 <body class="service-workspace service-workspace--public-menu">
     <div class="v2-public-shell">
         <header class="v2-public-topbar">
@@ -41,8 +44,7 @@
                 <section class="panel customer-menu-panel" aria-labelledby="menuHeading">
                     <h1 id="menuHeading">Thực đơn</h1>
                     <div class="customer-menu-toolbar">
-                        <input id="menuSearch" class="v2-search-input" type="search"
-                            placeholder="Tìm món" autocomplete="off" aria-label="Tìm món ăn">
+                        <input id="menuSearch" class="v2-search-input" type="search" placeholder="Tìm món" autocomplete="off" aria-label="Tìm món ăn">
                         <button class="ai-trigger-btn" type="button" id="openPublicAiMenuBtn" data-open-ai-menu aria-label="Gợi ý món bằng AI">Gợi ý AI</button>
                     </div>
                     <div class="customer-menu-filters">
@@ -83,4 +85,5 @@
         </main>
     </div>
 </body>
+
 </html>

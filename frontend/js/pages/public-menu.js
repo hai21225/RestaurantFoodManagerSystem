@@ -1,101 +1,113 @@
-(function () {
-    const $ = (selector) => document.querySelector(selector);
-    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const money = (value) => typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("vi-VN")}đ` : "—";
-    const api = window.restaurantApi;
-    const auth = window.restaurantAuth;
-    const guestHeaderActions = $("#publicHeaderActions").innerHTML;
+(function() {
+        const $ = (selector) => document.querySelector(selector);
+        const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        const money = (value) => typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("vi-VN")}đ` : "—";
+        const api = window.restaurantApi;
+        const auth = window.restaurantAuth;
+        const guestHeaderActions = $("#publicHeaderActions").innerHTML;
 
-    const state = {
-        menuPage:1, menuTotal:0, menuLoading:false, menuVersion:0, menuError:false,
-        promoPage:1, promoTotal:0, promoLoading:false, promoVersion:0,
-        tablePage:1, tableTotal:0, tableAvailableTotal:0, tableLoading:false, tableVersion:0, tableError:false,
-        categories: [],
-        foods: [],
-        promotions: [],
-        areas: [],
-        tables: [],
-        selectedCategory: "all",
-        selectedArea: "all",
-        search: ""
-    };
+        const state = {
+            menuPage: 1,
+            menuTotal: 0,
+            menuLoading: false,
+            menuVersion: 0,
+            menuError: false,
+            promoPage: 1,
+            promoTotal: 0,
+            promoLoading: false,
+            promoVersion: 0,
+            tablePage: 1,
+            tableTotal: 0,
+            tableAvailableTotal: 0,
+            tableLoading: false,
+            tableVersion: 0,
+            tableError: false,
+            categories: [],
+            foods: [],
+            promotions: [],
+            areas: [],
+            tables: [],
+            selectedCategory: "all",
+            selectedArea: "all",
+            search: ""
+        };
 
-    function normalizeSearch(value) {
-        return String(value ?? "").toLocaleLowerCase("vi-VN").normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d")
-            .replace(/[^a-z0-9]+/g, " ").trim();
-    }
-
-
-    function safeImageUrl(rawUrl) {
-        if (!rawUrl) return "";
-        try {
-            const url = new URL(rawUrl, window.location.href);
-            return ["http:", "https:"].includes(url.protocol) ? url.href : "";
-        } catch (_) {
-            return "";
+        function normalizeSearch(value) {
+            return String(value ?? "").toLocaleLowerCase("vi-VN").normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d")
+                .replace(/[^a-z0-9]+/g, " ").trim();
         }
-    }
 
-    function renderHeaderActions() {
-        const user = auth?.getUser();
-        if (!user || user.roles?.every((role) => role === "Customer")) {
-            $("#publicHeaderActions").innerHTML = guestHeaderActions;
-            return;
+
+        function safeImageUrl(rawUrl) {
+            if (!rawUrl) return "";
+            try {
+                const url = new URL(rawUrl, window.location.href);
+                return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+            } catch (_) {
+                return "";
+            }
         }
-        const homeUrl = auth.getHomeUrl();
-        const canReserve = auth.canAccessPage(new URL("reservations.html", window.location.href).href);
-        $("#publicHeaderActions").innerHTML = `
+
+        function renderHeaderActions() {
+            const user = auth ?.getUser();
+            if (!user || user.roles ?.every((role) => role === "Customer")) {
+                $("#publicHeaderActions").innerHTML = guestHeaderActions;
+                return;
+            }
+            const homeUrl = auth.getHomeUrl();
+            const canReserve = auth.canAccessPage(new URL("reservations.html", window.location.href).href);
+            $("#publicHeaderActions").innerHTML = `
             <a class="secondary-action" href="${esc(homeUrl)}">Vào hệ thống (${esc(user.fullName || user.userName)})</a>
             ${canReserve ? '<a class="primary-action" href="reservations.html">Đặt bàn</a>' : ""}`;
-    }
-
-    function renderPromotions() {
-        const section = $("#promoSection");
-        if (!state.promoTotal && !state.promotions.length) {
-            section.hidden = true;
-            return;
         }
-        section.hidden = false;
-        const last = Math.max(1, Math.ceil(state.promoTotal / 10));
-        if ($("#promoPage")) $("#promoPage").textContent = `Trang ${state.promoPage} / ${last} · ${state.promoTotal} khuyến mãi`;
-        if ($("#promoPrev")) $("#promoPrev").disabled = state.promoLoading || state.promoPage <= 1;
-        if ($("#promoNext")) $("#promoNext").disabled = state.promoLoading || state.promoPage * 10 >= state.promoTotal;
-        $("#promoBanner").innerHTML = state.promotions.map((p) => {
-            const discountText = p.discountType === "Percent"
-                ? `Giảm ${p.discountValue}%`
-                : `Giảm ${money(p.discountValue)}`;
-            const minText = p.minimumOrderAmount > 0 ? ` · Đơn tối thiểu ${money(p.minimumOrderAmount)}` : "";
-            return `<article class="v2-promo-card">
+
+        function renderPromotions() {
+            const section = $("#promoSection");
+            if (!state.promoTotal && !state.promotions.length) {
+                section.hidden = true;
+                return;
+            }
+            section.hidden = false;
+            const last = Math.max(1, Math.ceil(state.promoTotal / 10));
+            if ($("#promoPage")) $("#promoPage").textContent = `Trang ${state.promoPage} / ${last} · ${state.promoTotal} khuyến mãi`;
+            if ($("#promoPrev")) $("#promoPrev").disabled = state.promoLoading || state.promoPage <= 1;
+            if ($("#promoNext")) $("#promoNext").disabled = state.promoLoading || state.promoPage * 10 >= state.promoTotal;
+            $("#promoBanner").innerHTML = state.promotions.map((p) => {
+                const discountText = p.discountType === "Percent" ?
+                    `Giảm ${p.discountValue}%` :
+                    `Giảm ${money(p.discountValue)}`;
+                const minText = p.minimumOrderAmount > 0 ? ` · Đơn tối thiểu ${money(p.minimumOrderAmount)}` : "";
+                return `<article class="v2-promo-card">
                 <strong>${esc(p.name)} — ${esc(discountText)}</strong>
                 <p>${esc(p.description || "Áp dụng tại nhà hàng")}</p>
                 <div class="v2-promo-meta">${esc(discountText)}${esc(minText)}</div>
             </article>`;
-        }).join("");
-    }
-
-    function renderCategories() {
-        const select = $("#menuCategory");
-        const shown = state.categories.filter((cat) => cat.count > 0 || cat.id === state.selectedCategory);
-        select.innerHTML = '<option value="all">Tất cả danh mục</option>' + shown.map((cat) =>
-            `<option value="${esc(cat.id)}">${esc(cat.name)}</option>`
-        ).join("");
-        select.value = state.selectedCategory;
-    }
-
-    function renderMenu() {
-        const visible = state.foods;
-        $("#menuCount").textContent = `${state.menuTotal} món`;
-        if (!visible.length) {
-            $("#menuGrid").innerHTML = '<div class="empty-state"><strong>Không tìm thấy món phù hợp</strong><span>Thử từ khóa khác hoặc chọn Tất cả danh mục.</span></div>';
-            return;
+            }).join("");
         }
-        $("#menuGrid").innerHTML = visible.map((food) => {
-            const initials = (food.foodName || "M").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toLocaleUpperCase("vi-VN");
-            const imgUrl = safeImageUrl(food.foodImageUrl);
-            const sizesHtml = (food.sizes || []).map((s) => `<span class="v2-chip">${esc(s.sizeName)}: <strong>${money(s.sizePrice)}</strong></span>`).join("");
-            const toppingsHtml = (food.toppings || []).length
-                ? `<div class="v2-chip-list">${food.toppings.map((t) => {
+
+        function renderCategories() {
+            const select = $("#menuCategory");
+            const shown = state.categories.filter((cat) => cat.count > 0 || cat.id === state.selectedCategory);
+            select.innerHTML = '<option value="all">Tất cả danh mục</option>' + shown.map((cat) =>
+                `<option value="${esc(cat.id)}">${esc(cat.name)}</option>`
+            ).join("");
+            select.value = state.selectedCategory;
+        }
+
+        function renderMenu() {
+            const visible = state.foods;
+            $("#menuCount").textContent = `${state.menuTotal} món`;
+            if (!visible.length) {
+                $("#menuGrid").innerHTML = '<div class="empty-state"><strong>Không tìm thấy món phù hợp</strong><span>Thử từ khóa khác hoặc chọn Tất cả danh mục.</span></div>';
+                return;
+            }
+            $("#menuGrid").innerHTML = visible.map((food) => {
+                        const initials = (food.foodName || "M").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toLocaleUpperCase("vi-VN");
+                        const imgUrl = safeImageUrl(food.foodImageUrl);
+                        const sizesHtml = (food.sizes || []).map((s) => `<span class="v2-chip">${esc(s.sizeName)}: <strong>${money(s.sizePrice)}</strong></span>`).join("");
+                        const toppingsHtml = (food.toppings || []).length ?
+                            `<div class="v2-chip-list">${food.toppings.map((t) => {
                     const stockText = t.stockQuantity === 0 ? " · Hết hàng" : t.stockQuantity != null ? ` · Còn ${t.stockQuantity}` : "";
                     return `<span class="v2-chip">+ ${esc(t.toppingName)} (${money(t.toppingPrice)})${esc(stockText)}</span>`;
                 }).join("")}</div>`

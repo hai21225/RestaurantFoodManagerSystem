@@ -1,31 +1,36 @@
-(function () {
-    const auth = window.restaurantAuth;
-    const { ReportingSession, periods } = window.restaurantReporting;
-    const session = new ReportingSession({ api: window.restaurantApi, auth, paged: true });
-    const $ = (id) => document.getElementById(id);
-    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-    const money = (value) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ`;
-    const utc = (value) => new Date(/[zZ]$|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
-    const date = (value) => utc(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
-    const input = () => ({ period: $("reportPeriod").value, date: $("reportDate").value });
-    let selectedBucket = null;
-    let activeTab = "revenue";
-    function message(text = "", error = false) { $("reportNotice").textContent = text; $("reportNotice").classList.toggle("is-error", error); }
-    function selectBucket(index) {
-        const group = session.report?.groups[index];
-        if (!group) return;
-        selectedBucket = index;
-        $("reportChart").querySelectorAll("[data-bucket]").forEach((button) => {
-            const selected = Number(button.dataset.bucket) === index;
-            button.classList.toggle("is-selected", selected); button.setAttribute("aria-pressed", String(selected));
-        });
-        $("chartSelection").textContent = `${group.label} · ${money(group.revenue)} · ${group.orderCount} đơn đã thu`;
-    }
-    function renderChart(report) {
-        // Chỉ tính tỷ lệ chiều cao cột; tiền và số đơn luôn hiển thị nguyên từ API.
-        const maximum = Math.max(1, ...report.groups.map((group) => group.revenue));
-        $("chartHint").textContent = report.groups.length > 14 ? "Cuộn ngang để xem các cột. Chọn cột để xem số liệu." : "Chọn một cột để xem doanh thu và số đơn.";
-        $("reportChart").innerHTML = `<div class="revenue-chart${report.groups.length > 14 ? " is-dense" : ""}" style="--buckets:${report.groups.length}">${report.groups.map((group, index) =>
+(function() {
+        const auth = window.restaurantAuth;
+        const { ReportingSession, periods } = window.restaurantReporting;
+        const session = new ReportingSession({ api: window.restaurantApi, auth, paged: true });
+        const $ = (id) => document.getElementById(id);
+        const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+        const money = (value) => `${value.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ`;
+        const utc = (value) => new Date(/[zZ]$|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
+        const date = (value) => utc(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+        const input = () => ({ period: $("reportPeriod").value, date: $("reportDate").value });
+        let selectedBucket = null;
+        let activeTab = "revenue";
+
+        function message(text = "", error = false) { $("reportNotice").textContent = text;
+            $("reportNotice").classList.toggle("is-error", error); }
+
+        function selectBucket(index) {
+            const group = session.report ?.groups[index];
+            if (!group) return;
+            selectedBucket = index;
+            $("reportChart").querySelectorAll("[data-bucket]").forEach((button) => {
+                const selected = Number(button.dataset.bucket) === index;
+                button.classList.toggle("is-selected", selected);
+                button.setAttribute("aria-pressed", String(selected));
+            });
+            $("chartSelection").textContent = `${group.label} · ${money(group.revenue)} · ${group.orderCount} đơn đã thu`;
+        }
+
+        function renderChart(report) {
+            // Chỉ tính tỷ lệ chiều cao cột; tiền và số đơn luôn hiển thị nguyên từ API.
+            const maximum = Math.max(1, ...report.groups.map((group) => group.revenue));
+            $("chartHint").textContent = report.groups.length > 14 ? "Cuộn ngang để xem các cột. Chọn cột để xem số liệu." : "Chọn một cột để xem doanh thu và số đơn.";
+            $("reportChart").innerHTML = `<div class="revenue-chart${report.groups.length > 14 ? " is-dense" : ""}" style="--buckets:${report.groups.length}">${report.groups.map((group, index) =>
             `<button class="chart-column${group.revenue > 0 ? " has-revenue" : ""}" type="button" data-bucket="${index}" aria-pressed="false" aria-label="${esc(group.label)}: ${money(group.revenue)}, ${group.orderCount} đơn" title="${esc(group.label)}: ${money(group.revenue)}"><span class="chart-track" aria-hidden="true"><span class="chart-bar" style="height:${group.revenue / maximum * 100}%"></span></span><span class="chart-label" aria-hidden="true">${esc(group.label)}</span></button>`).join("")}</div>`;
         const first = report.groups.findIndex((group) => group.orderCount > 0 || group.revenue !== 0);
         if (report.groups.length) {

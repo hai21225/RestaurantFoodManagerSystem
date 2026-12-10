@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -17,8 +18,10 @@
     <script src="../js/common/realtime.js?v=20261201-ten3" defer></script>
     <script src="../js/pages/qr-order.js?v=qr-dish-layout1" defer></script>
     <script src="../js/common/ai-conversations.js?v=20261201-ten3" defer></script>
-    <script src="../js/common/ai-floating-chat.js?v=floating-chat2" defer></script><script src="../js/common/ai-menu-drawer.js?v=20261204-qr-entry1" defer></script>
+    <script src="../js/common/ai-floating-chat.js?v=floating-chat2" defer></script>
+    <script src="../js/common/ai-menu-drawer.js?v=20261204-merge-fix1" defer></script>
 </head>
+
 <body class="service-workspace service-workspace--qr-order">
     <div class="app-shell">
         <aside class="sidebar" aria-label="Điều hướng chính">
@@ -73,8 +76,7 @@
                         <section class="panel customer-menu-panel" aria-labelledby="qrMenuHeading">
                             <h2 id="qrMenuHeading">Thực đơn</h2>
                             <div class="customer-menu-toolbar">
-                                <input id="qrSearchInput" class="v2-search-input" type="search"
-                                    placeholder="Tìm món" autocomplete="off" aria-label="Tìm món ăn">
+                                <input id="qrSearchInput" class="v2-search-input" type="search" placeholder="Tìm món" autocomplete="off" aria-label="Tìm món ăn">
                                 <button class="ai-trigger-btn" type="button" id="openQrAiMenuBtn" data-open-ai-menu aria-label="Gợi ý món bằng AI">Gợi ý AI</button>
                             </div>
                             <div class="customer-menu-filters">
@@ -118,7 +120,8 @@
                                     <h2 id="myOrdersHeading">Đơn hàng của tôi</h2>
                                     <span id="myOrdersCount">0 đơn</span>
                                 </div>
-                                <div id="myOrdersList" class="v2-card-list data-list-container" tabindex="0" role="region" aria-label="Lịch sử đơn của tôi"></div><nav class="list-pagination" aria-label="Phân trang đơn của tôi"><button id="myOrdersPrev" type="button" class="secondary-action">Trang trước</button><span id="myOrdersPage" role="status"></span><button id="myOrdersNext" type="button" class="secondary-action">Trang sau</button></nav>
+                                <div id="myOrdersList" class="v2-card-list data-list-container" tabindex="0" role="region" aria-label="Lịch sử đơn của tôi"></div>
+                                <nav class="list-pagination" aria-label="Phân trang đơn của tôi"><button id="myOrdersPrev" type="button" class="secondary-action">Trang trước</button><span id="myOrdersPage" role="status"></span><button id="myOrdersNext" type="button" class="secondary-action">Trang sau</button></nav>
                             </section>
                         </aside>
                     </div>
@@ -158,4 +161,5 @@
         </form>
     </dialog>
 </body>
+
 </html>

@@ -1,53 +1,65 @@
-(function () {
-    const params = new URLSearchParams(window.location.search);
-    const qrToken = (params.get("qrToken") || "").trim();
-    if (!qrToken) {
-        window.location.replace(new URL("public-menu.html", window.location.href).href);
-        return;
-    }
-
-    const $ = (selector) => document.querySelector(selector);
-    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const money = (value) => typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("vi-VN")}đ` : "0đ";
-    const api = window.restaurantApi;
-    const auth = window.restaurantAuth;
-
-    const orderStatusLabels = {
-        Pending: { text: "Chờ bếp nhận", cls: "is-pending" },
-        SentToKitchen: { text: "Đã gửi bếp", cls: "is-pending" },
-        Accepted: { text: "Đã nhận", cls: "is-confirmed" },
-        Preparing: { text: "Đang chế biến", cls: "is-occupied" },
-        Ready: { text: "Sẵn sàng phục vụ", cls: "is-available" },
-        Completed: { text: "Hoàn tất", cls: "is-available" },
-        Paid: { text: "Đã thanh toán", cls: "is-paid" },
-        Cancelled: { text: "Đã hủy", cls: "is-cancelled" }
-    };
-
-    const state = {
-        qrToken,
-        tableId: Number(params.get("tableId")) || 0,
-        table: null,
-        menuPage:1, menuTotal:0, availableTotal:0, menuLoading:false, menuVersion:0, menuError:false,
-        categories: [],
-        foods: [],
-        selectedCategory: "all",
-        search: "",
-        cart: [],
-        myOrders: [], openOrders: [], ordersPage: 1, ordersTotal: 0, ordersLoading: false, ordersError: false, ordersVersion: 0,
-        activeDish: null,
-        busy: false
-    };
-
-    const menuFoods = new Map();
-    function showNotice(text, type = "") {
-        const el = $("#qrNotice");
-        if (!text) {
-            el.hidden = true;
-            el.textContent = "";
+(function() {
+        const params = new URLSearchParams(window.location.search);
+        const qrToken = (params.get("qrToken") || "").trim();
+        if (!qrToken) {
+            window.location.replace(new URL("public-menu.html", window.location.href).href);
             return;
         }
-        el.textContent = text;
-        el.className = `v2-notice${type ? ` is-${type}` : ""}`;
+
+        const $ = (selector) => document.querySelector(selector);
+        const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        const money = (value) => typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("vi-VN")}đ` : "0đ";
+        const api = window.restaurantApi;
+        const auth = window.restaurantAuth;
+
+        const orderStatusLabels = {
+            Pending: { text: "Chờ bếp nhận", cls: "is-pending" },
+            SentToKitchen: { text: "Đã gửi bếp", cls: "is-pending" },
+            Accepted: { text: "Đã nhận", cls: "is-confirmed" },
+            Preparing: { text: "Đang chế biến", cls: "is-occupied" },
+            Ready: { text: "Sẵn sàng phục vụ", cls: "is-available" },
+            Completed: { text: "Hoàn tất", cls: "is-available" },
+            Paid: { text: "Đã thanh toán", cls: "is-paid" },
+            Cancelled: { text: "Đã hủy", cls: "is-cancelled" }
+        };
+
+        const state = {
+            qrToken,
+            tableId: Number(params.get("tableId")) || 0,
+            table: null,
+            menuPage: 1,
+            menuTotal: 0,
+            availableTotal: 0,
+            menuLoading: false,
+            menuVersion: 0,
+            menuError: false,
+            categories: [],
+            foods: [],
+            selectedCategory: "all",
+            search: "",
+            cart: [],
+            myOrders: [],
+            openOrders: [],
+            ordersPage: 1,
+            ordersTotal: 0,
+            ordersLoading: false,
+            ordersError: false,
+            ordersVersion: 0,
+            activeDish: null,
+            busy: false
+        };
+
+        const menuFoods = new Map();
+
+        function showNotice(text, type = "") {
+            const el = $("#qrNotice");
+            if (!text) {
+                el.hidden = true;
+                el.textContent = "";
+                return;
+            }
+            el.textContent = text;
+            el.className = `v2-notice${type ? ` is-${type}` : ""}`;
         el.hidden = false;
     }
 

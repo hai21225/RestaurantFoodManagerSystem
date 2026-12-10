@@ -1,73 +1,82 @@
-(function () {
-    let chat;
-    let floating;
-    let contextLoaded = false;
-    const changedFields = new Set();
-    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    })[c]);
-    const money = (value) => `${Number(value || 0).toLocaleString("vi-VN", { maximumFractionDigits: 0 })}đ`;
+(function() {
+        let chat;
+        let floating;
+        let contextLoaded = false;
+        const changedFields = new Set();
+        const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[c]);
+        const money = (value) => `${Number(value || 0).toLocaleString("vi-VN", { maximumFractionDigits: 0 })}đ`;
 
-    const ALLERGEN_OPTIONS = [
-        { key: "cay", label: "Không cay" },
-        { key: "hai san", label: "Kiêng hải sản" },
-        { key: "dau phong", label: "Kiêng đậu phộng" },
-        { key: "hanh", label: "Không hành" },
-        { key: "sua", label: "Kiêng sữa/phô mai" },
-        { key: "bo", label: "Kiêng thịt bò" }
-    ];
+        const ALLERGEN_OPTIONS = [
+            { key: "cay", label: "Không cay" },
+            { key: "hai san", label: "Kiêng hải sản" },
+            { key: "dau phong", label: "Kiêng đậu phộng" },
+            { key: "hanh", label: "Không hành" },
+            { key: "sua", label: "Kiêng sữa/phô mai" },
+            { key: "bo", label: "Kiêng thịt bò" }
+        ];
 
-    const state = {
-        busy: false,
-        partySize: 2,
-        budget: "",
-        excluded: new Set(),
-        turns: [],
-        lastCombo: null,
-        toast: null
-    };
+        const state = {
+            busy: false,
+            partySize: 2,
+            budget: "",
+            excluded: new Set(),
+            turns: [],
+            lastCombo: null,
+            toast: null
+        };
 
-    function applyConversation(details) {
-        const messages = details?.messages || [];
-        state.turns = messages.filter((message) => message.status === "Completed" || message.status === "Failed")
-            .map((message) => ({ id: message.id, role: message.messageRole,
-                payload: message.responsePayloadJson ? JSON.parse(message.responsePayloadJson) : null,
-                content: message.status === "Failed" && !message.content
-                    ? "Lượt trả lời chưa hoàn tất. Bạn có thể gửi lại câu hỏi." : message.content }));
-        const latest = [...messages].reverse().find((message) => message.messageRole === "assistant" && message.responsePayloadJson);
-        state.lastCombo = latest ? JSON.parse(latest.responsePayloadJson) : null;
-        const context = details?.contextStateJson ? JSON.parse(details.contextStateJson) : {};
-        state.partySize = context.partySize || 2;
-        state.budget = context.budget ?? "";
-        state.excluded = new Set(context.excludedAllergens || []);
-        changedFields.clear();
-        const dialog = document.getElementById("aiMenuDrawer");
-        if (dialog) {
-            dialog.querySelector("#aiPartySizeInput").value = state.partySize;
-            dialog.querySelector("#aiBudgetInput").value = state.budget;
+        function applyConversation(details) {
+            const messages = details ?.messages || [];
+            state.turns = messages.filter((message) => message.status === "Completed" || message.status === "Failed")
+                .map((message) => ({
+                    id: message.id,
+                    role: message.messageRole,
+                    payload: message.responsePayloadJson ? JSON.parse(message.responsePayloadJson) : null,
+                    content: message.status === "Failed" && !message.content ?
+                        "Lượt trả lời chưa hoàn tất. Bạn có thể gửi lại câu hỏi." : message.content
+                }));
+            const latest = [...messages].reverse().find((message) => message.messageRole === "assistant" && message.responsePayloadJson);
+            state.lastCombo = latest ? JSON.parse(latest.responsePayloadJson) : null;
+            const context = details ?.contextStateJson ? JSON.parse(details.contextStateJson) : {};
+            state.partySize = context.partySize || 2;
+            state.budget = context.budget ?? "";
+            state.excluded = new Set(context.excludedAllergens || []);
+            changedFields.clear();
+            const dialog = document.getElementById("aiMenuDrawer");
+            if (dialog) {
+                dialog.querySelector("#aiPartySizeInput").value = state.partySize;
+                dialog.querySelector("#aiBudgetInput").value = state.budget;
+            }
+            renderAllergenChips();
+            renderCombo();
+            renderHistory();
         }
-        renderAllergenChips(); renderCombo(); renderHistory();
-    }
 
-    function getCartAdapter() {
-        if (window.restaurantOrderCart) return { mode: "pos", adapter: window.restaurantOrderCart };
-        if (window.restaurantQrCart) return { mode: "qr", adapter: window.restaurantQrCart };
-        return { mode: "public", adapter: null };
-    }
+        function getCartAdapter() {
+            if (window.restaurantOrderCart) return { mode: "pos", adapter: window.restaurantOrderCart };
+            if (window.restaurantQrCart) return { mode: "qr", adapter: window.restaurantQrCart };
+            return { mode: "public", adapter: null };
+        }
 
-    function formatAdviceHtml(text) {
-        return esc(text || "").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-    }
+        function formatAdviceHtml(text) {
+            return esc(text || "").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+        }
 
-    function ensureDrawerDom() {
-        let dialog = document.getElementById("aiMenuDrawer");
-        if (dialog) return dialog;
+        function ensureDrawerDom() {
+            let dialog = document.getElementById("aiMenuDrawer");
+            if (dialog) return dialog;
 
-        dialog = document.createElement("dialog");
-        dialog.id = "aiMenuDrawer";
-        dialog.className = "ai-floating-chat";
-        dialog.setAttribute("aria-labelledby", "aiDrawerTitle");
-        dialog.innerHTML = `
+            dialog = document.createElement("dialog");
+            dialog.id = "aiMenuDrawer";
+            dialog.className = "ai-floating-chat";
+            dialog.setAttribute("aria-labelledby", "aiDrawerTitle");
+            dialog.innerHTML = `
             <div class="ai-float-shell">
                 <div class="ai-float-header">
                     <div>
@@ -126,98 +135,100 @@
                     <div id="aiMenuComboContainer"></div>
                 </div>
             </div>`;
-        document.body.appendChild(dialog);
+            document.body.appendChild(dialog);
 
-        let identity = window.restaurantAuth.getToken();
-        window.addEventListener("restaurant:auth-changed", () => {
-            contextLoaded = false;
-            const currentIdentity = window.restaurantAuth.getToken();
-            if (identity !== currentIdentity) {
-                dialog.querySelector("#aiMenuPromptInput").value = "";
-                showToast("");
-                identity = currentIdentity;
-            }
-        });
-
-        dialog.querySelector("#aiPartySizeInput").addEventListener("change", (e) => {
-            state.partySize = Math.max(1, Math.min(30, Number(e.target.value) || 2));
-            e.target.value = state.partySize;
-            changedFields.add("partySize");
-        });
-
-        dialog.querySelector("#aiBudgetInput").addEventListener("input", (e) => {
-            state.budget = e.target.value.trim();
-            changedFields.add("budget");
-        });
-
-        dialog.querySelector("#aiAllergenChips").addEventListener("click", (e) => {
-            const btn = e.target.closest("[data-allergen]");
-            if (!btn || state.busy) return;
-            const key = btn.dataset.allergen;
-            if (state.excluded.has(key)) state.excluded.delete(key);
-            else state.excluded.add(key);
-            changedFields.add("excludedAllergens");
-            renderAllergenChips();
-        });
-
-        dialog.querySelector("#aiQuickMenuPrompts").addEventListener("click", (e) => {
-            const btn = e.target.closest("[data-ai-quick]");
-            if (!btn || state.busy) return;
-            submitConsult(btn.dataset.aiQuick);
-        });
-
-        dialog.querySelector("#aiMenuConsultForm").addEventListener("submit", (e) => {
-            e.preventDefault();
-            const input = dialog.querySelector("#aiMenuPromptInput");
-            const draft = input.value;
-            submitConsult(draft.trim()).then((completed) => {
-                if (completed && input.value === draft) input.value = "";
+            let identity = window.restaurantAuth.getToken();
+            window.addEventListener("restaurant:auth-changed", () => {
+                contextLoaded = false;
+                const currentIdentity = window.restaurantAuth.getToken();
+                if (identity !== currentIdentity) {
+                    dialog.querySelector("#aiMenuPromptInput").value = "";
+                    showToast("");
+                    identity = currentIdentity;
+                }
             });
-        });
 
-        dialog.querySelector("#aiMenuComboContainer").addEventListener("click", (e) => {
-            const button = e.target.closest("[data-ai-choose-size]");
-            if (!button || state.busy) return;
-            const items = state.lastCombo?.resultFormat === "recommendations"
-                ? state.lastCombo.recommendations : state.lastCombo?.suggestedItems;
-            const item = items?.find((entry) => entry.sizeId === Number(button.dataset.aiChooseSize));
-            if (item) chooseDish(item);
+            dialog.querySelector("#aiPartySizeInput").addEventListener("change", (e) => {
+                state.partySize = Math.max(1, Math.min(30, Number(e.target.value) || 2));
+                e.target.value = state.partySize;
+                changedFields.add("partySize");
+            });
 
-        });
+            dialog.querySelector("#aiBudgetInput").addEventListener("input", (e) => {
+                state.budget = e.target.value.trim();
+                changedFields.add("budget");
+            });
 
-        chat = window.restaurantAiConversations.mount(dialog.querySelector("#aiMenuConversationPicker"), "MenuConsult", {
-            onLoad: applyConversation, onError: (error) => showToast(error.message, true), isBusy: () => state.busy
-        });
-        return dialog;
-    }
+            dialog.querySelector("#aiAllergenChips").addEventListener("click", (e) => {
+                const btn = e.target.closest("[data-allergen]");
+                if (!btn || state.busy) return;
+                const key = btn.dataset.allergen;
+                if (state.excluded.has(key)) state.excluded.delete(key);
+                else state.excluded.add(key);
+                changedFields.add("excludedAllergens");
+                renderAllergenChips();
+            });
 
-    function showToast(text, isError = false) {
-        const el = document.getElementById("aiDrawerToast");
-        if (!el) return;
-        el.hidden = !text;
-        el.textContent = text || "";
-        el.classList.toggle("is-error", Boolean(isError));
-    }
+            dialog.querySelector("#aiQuickMenuPrompts").addEventListener("click", (e) => {
+                const btn = e.target.closest("[data-ai-quick]");
+                if (!btn || state.busy) return;
+                submitConsult(btn.dataset.aiQuick);
+            });
 
-    async function chooseDish(item) {
-        const { adapter } = getCartAdapter();
-        if (!adapter?.canAdd()) {
-            showToast("Hãy chọn bàn sẵn sàng hoặc xác nhận mã QR bàn trước khi chọn món.", true);
-            return;
+            dialog.querySelector("#aiMenuConsultForm").addEventListener("submit", (e) => {
+                e.preventDefault();
+                const input = dialog.querySelector("#aiMenuPromptInput");
+                const draft = input.value;
+                submitConsult(draft.trim()).then((completed) => {
+                    if (completed && input.value === draft) input.value = "";
+                });
+            });
+
+            dialog.querySelector("#aiMenuComboContainer").addEventListener("click", (e) => {
+                const button = e.target.closest("[data-ai-choose-size]");
+                if (!button || state.busy) return;
+                const items = state.lastCombo ?.resultFormat === "recommendations" ?
+                    state.lastCombo.recommendations : state.lastCombo ?.suggestedItems;
+                const item = items ?.find((entry) => entry.sizeId === Number(button.dataset.aiChooseSize));
+                if (item) chooseDish(item);
+
+            });
+
+            chat = window.restaurantAiConversations.mount(dialog.querySelector("#aiMenuConversationPicker"), "MenuConsult", {
+                onLoad: applyConversation,
+                onError: (error) => showToast(error.message, true),
+                isBusy: () => state.busy
+            });
+            return dialog;
         }
-        try {
-            // Mở form hiện có; chỉ người dùng xác nhận size và số lượng mới thêm vào giỏ.
-            if (await adapter.chooseSuggestedDish(item.foodId, item.sizeId)) {
-                document.getElementById("aiMenuDrawer").close();
-            } else showToast("Món vừa chọn hiện không còn phục vụ. Vui lòng chọn món khác.", true);
-        } catch (error) { showToast(error.message || "Không thể mở lựa chọn món.", true); }
-    }
 
-    function recommendationHtml(result, interactive = true) {
-        const disclaimer = "Gợi ý mang tính tham khảo, chưa giữ món. Khả năng phục vụ và giá được xác nhận khi đặt món.";
-        const answer = String(result.answer || "").replace(disclaimer, "").trim();
-        const { mode, adapter } = getCartAdapter();
-        return `<section class="ai-combo-card" aria-label="Món gợi ý">
+        function showToast(text, isError = false) {
+            const el = document.getElementById("aiDrawerToast");
+            if (!el) return;
+            el.hidden = !text;
+            el.textContent = text || "";
+            el.classList.toggle("is-error", Boolean(isError));
+        }
+
+        async function chooseDish(item) {
+            const { adapter } = getCartAdapter();
+            if (!adapter ?.canAdd()) {
+                showToast("Hãy chọn bàn sẵn sàng hoặc xác nhận mã QR bàn trước khi chọn món.", true);
+                return;
+            }
+            try {
+                // Mở form hiện có; chỉ người dùng xác nhận size và số lượng mới thêm vào giỏ.
+                if (await adapter.chooseSuggestedDish(item.foodId, item.sizeId)) {
+                    document.getElementById("aiMenuDrawer").close();
+                } else showToast("Món vừa chọn hiện không còn phục vụ. Vui lòng chọn món khác.", true);
+            } catch (error) { showToast(error.message || "Không thể mở lựa chọn món.", true); }
+        }
+
+        function recommendationHtml(result, interactive = true) {
+            const disclaimer = "Gợi ý mang tính tham khảo, chưa giữ món. Khả năng phục vụ và giá được xác nhận khi đặt món.";
+            const answer = String(result.answer || "").replace(disclaimer, "").trim();
+            const { mode, adapter } = getCartAdapter();
+            return `<section class="ai-combo-card" aria-label="Món gợi ý">
             <div class="ai-combo-header"><h3>Món gợi ý</h3></div>
             <p>${formatAdviceHtml(answer)}</p>
             <div>${(result.recommendations || []).map(item => `<div class="ai-combo-item">

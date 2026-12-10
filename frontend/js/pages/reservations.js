@@ -1,48 +1,51 @@
-(function () {
-    const $ = (selector) => document.querySelector(selector);
-    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const money = (value) => typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("vi-VN")}đ` : "0đ";
-    const api = window.restaurantApi;
-    const auth = window.restaurantAuth;
+(function() {
+        const $ = (selector) => document.querySelector(selector);
+        const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        const money = (value) => typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("vi-VN")}đ` : "0đ";
+        const api = window.restaurantApi;
+        const auth = window.restaurantAuth;
 
-    const statusLabels = {
-        Pending: { text: "Chờ xác nhận", cls: "is-pending" },
-        Confirmed: { text: "Đã xác nhận", cls: "is-confirmed" },
-        Seated: { text: "Đã nhận bàn", cls: "is-seated" },
-        Completed: { text: "Hoàn tất", cls: "is-available" },
-        NoShow: { text: "Không đến", cls: "is-noshow" },
-        Cancelled: { text: "Đã hủy", cls: "is-cancelled" }
-    };
+        const statusLabels = {
+            Pending: { text: "Chờ xác nhận", cls: "is-pending" },
+            Confirmed: { text: "Đã xác nhận", cls: "is-confirmed" },
+            Seated: { text: "Đã nhận bàn", cls: "is-seated" },
+            Completed: { text: "Hoàn tất", cls: "is-available" },
+            NoShow: { text: "Không đến", cls: "is-noshow" },
+            Cancelled: { text: "Đã hủy", cls: "is-cancelled" }
+        };
 
-    const depositLabels = {
-        None: "Không cần cọc",
-        Pending: "Chờ đặt cọc",
-        Paid: "Đã đặt cọc",
-        AppliedToOrder: "Đã trừ vào hóa đơn",
-        Refunded: "Đã hoàn cọc",
-        Forfeited: "Mất cọc"
-    };
+        const depositLabels = {
+            None: "Không cần cọc",
+            Pending: "Chờ đặt cọc",
+            Paid: "Đã đặt cọc",
+            AppliedToOrder: "Đã trừ vào hóa đơn",
+            Refunded: "Đã hoàn cọc",
+            Forfeited: "Mất cọc"
+        };
 
-    const state = {
-        page: 1, total: 0, loading: false, readFailed: false,
-        tables: [],
-        tablesLoaded: false,
-        areas: [],
-        myReservations: [],
-        staffReservations: [],
-        busy: false,
-        momoIntent: null
-    };
+        const state = {
+            page: 1,
+            total: 0,
+            loading: false,
+            readFailed: false,
+            tables: [],
+            tablesLoaded: false,
+            areas: [],
+            myReservations: [],
+            staffReservations: [],
+            busy: false,
+            momoIntent: null
+        };
 
-    function showNotice(text, type = "") {
-        const el = $("#reservationNotice");
-        if (!text) {
-            el.hidden = true;
-            el.textContent = "";
-            return;
-        }
-        el.textContent = text;
-        el.className = `v2-notice${type ? ` is-${type}` : ""}`;
+        function showNotice(text, type = "") {
+            const el = $("#reservationNotice");
+            if (!text) {
+                el.hidden = true;
+                el.textContent = "";
+                return;
+            }
+            el.textContent = text;
+            el.className = `v2-notice${type ? ` is-${type}` : ""}`;
         el.hidden = false;
     }
 

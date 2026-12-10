@@ -1,15 +1,21 @@
 <!DOCTYPE html>
 <html lang="vi">
-<head>
-    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Báo cáo - DongHai</title>
-    <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1"><link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1"><link rel="stylesheet" href="../css/components.css?v=donghai1">
-    <link rel="stylesheet" href="../css/pages/management.css"><link rel="stylesheet" href="../css/pages/reports.css?v=20261101-f5-ui">
 
-<link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
-<link rel="stylesheet" href="../css/pages/management-sahara.css?v=20261112-stitch-layout3">
-<link rel="stylesheet" href="../css/pages/ai-assistant.css?v=admin-chat2">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Báo cáo - DongHai</title>
+    <link rel="stylesheet" href="../css/base.css?v=20261117-v2fix1">
+    <link rel="stylesheet" href="../css/layout.css?v=20261117-v2fix1">
+    <link rel="stylesheet" href="../css/components.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/management.css">
+    <link rel="stylesheet" href="../css/pages/reports.css?v=20261101-f5-ui">
+
+    <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
+    <link rel="stylesheet" href="../css/pages/management-sahara.css?v=20261112-stitch-layout3">
+    <link rel="stylesheet" href="../css/pages/ai-assistant.css?v=admin-chat3">
 </head>
+
 <body class="reporting-page revenue-page service-workspace service-workspace--management">
     <div class="app-shell">
         <aside class="sidebar" aria-label="Điều hướng chính">
@@ -24,14 +30,35 @@
             </nav>
         </aside>
         <div class="workspace">
-            <header class="topbar"><div><p class="eyebrow">Quản lý nhà hàng</p><h1>Báo cáo doanh thu</h1></div><div class="operator"><span class="operator-role">Quản trị</span><strong>Chưa đăng nhập</strong></div></header>
+            <header class="topbar">
+                <div>
+                    <p class="eyebrow">Quản lý nhà hàng</p>
+                    <h1>Báo cáo doanh thu</h1>
+                </div>
+                <div class="operator"><span class="operator-role">Quản trị</span><strong>Chưa đăng nhập</strong></div>
+            </header>
             <main class="content">
-                <section id="reportsAccess" class="panel reporting-access" hidden><h2>Báo cáo dành cho Quản trị viên</h2><p>Tài khoản hiện tại chưa có quyền xem doanh thu.</p><a href="../index.html">Về trang chọn nghiệp vụ</a></section>
+                <section id="reportsAccess" class="panel reporting-access" hidden>
+                    <h2>Báo cáo dành cho Quản trị viên</h2>
+                    <p>Tài khoản hiện tại chưa có quyền xem doanh thu.</p><a href="../index.html">Về trang chọn nghiệp vụ</a></section>
                 <section id="reportsContent" aria-labelledby="pageTitle">
-                    <div class="section-heading report-heading"><div><div class="reporting-breadcrumb"><a href="../index.html">Tổng quan</a><span aria-hidden="true">/</span><span>Báo cáo</span></div><h2 id="pageTitle">Bức tranh doanh thu</h2></div></div>
+                    <div class="section-heading report-heading">
+                        <div>
+                            <div class="reporting-breadcrumb"><a href="../index.html">Tổng quan</a><span aria-hidden="true">/</span><span>Báo cáo</span></div>
+                            <h2 id="pageTitle">Bức tranh doanh thu</h2>
+                        </div>
+                    </div>
                     <p id="reportNotice" class="reporting-notice" role="status"></p>
                     <form id="reportFilters" class="panel management-toolbar">
-                        <div class="field"><span class="field-label" id="reportPeriodLabel">Kỳ báo cáo</span><div class="report-period-switch" role="group" aria-labelledby="reportPeriodLabel"><button type="button" data-report-period="day" aria-pressed="true">Ngày</button><button type="button" data-report-period="week" aria-pressed="false">Tuần</button><button type="button" data-report-period="month" aria-pressed="false">Tháng</button></div><select id="reportPeriod" name="period" aria-label="Kỳ báo cáo" hidden><option value="day">Theo ngày</option><option value="week">Theo tuần</option><option value="month">Theo tháng</option></select></div>
+                        <div class="field"><span class="field-label" id="reportPeriodLabel">Kỳ báo cáo</span>
+                            <div class="report-period-switch" role="group" aria-labelledby="reportPeriodLabel"><button type="button" data-report-period="day" aria-pressed="true">Ngày</button><button type="button" data-report-period="week" aria-pressed="false">Tuần</button><button type="button" data-report-period="month" aria-pressed="false">Tháng</button></div>
+                            <select
+                                id="reportPeriod" name="period" aria-label="Kỳ báo cáo" hidden>
+                                <option value="day">Theo ngày</option>
+                                <option value="week">Theo tuần</option>
+                                <option value="month">Theo tháng</option>
+                                </select>
+                        </div>
                         <label class="field"><span class="field-label">Ngày trong kỳ</span><input id="reportDate" name="date" type="date"></label>
                         <button class="secondary-action" id="loadRevenue" type="submit">Xem báo cáo</button>
                         <button class="primary-action export-action" type="button" id="exportRevenue" disabled>Tải báo cáo CSV ↓</button>
@@ -45,37 +72,69 @@
                         <button class="admin-tab" type="button" role="tab" aria-selected="false" data-report-tab="ai-assistant">Trợ lý AI Đông Hải</button>
                     </div>
                     <div id="tabRevenuePanel" role="tabpanel">
-                    <nav class="report-section-links" aria-label="Đi đến phần báo cáo"><a href="#chartTitle">Biểu đồ ↓</a><a href="#reportDetailTitle">Bảng số liệu ↓</a></nav>
-                    <p id="reportEmpty" class="report-empty" role="status"></p>
-                    <div class="management-summary report-metrics" id="revenueSummary" aria-label="Kết quả báo cáo"></div>
-                    <div class="report-overview">
-                        <section class="panel revenue-chart-panel" aria-labelledby="chartTitle">
-                            <div class="panel-header"><div><h3 id="chartTitle">Biểu đồ doanh thu</h3><p id="reportRange" class="report-range"></p></div><span class="chart-unit">VND · đã thu</span></div>
-                            <div id="reportChart" class="revenue-chart-wrap" aria-label="Doanh thu theo thời gian"></div>
-                            <p id="chartSelection" class="chart-selection" role="status"></p>
-                            <p id="chartHint" class="reporting-caption chart-hint"></p>
+                        <nav class="report-section-links" aria-label="Đi đến phần báo cáo"><a href="#chartTitle">Biểu đồ ↓</a><a href="#reportDetailTitle">Bảng số liệu ↓</a></nav>
+                        <p id="reportEmpty" class="report-empty" role="status"></p>
+                        <div class="management-summary report-metrics" id="revenueSummary" aria-label="Kết quả báo cáo"></div>
+                        <div class="report-overview">
+                            <section class="panel revenue-chart-panel" aria-labelledby="chartTitle">
+                                <div class="panel-header">
+                                    <div>
+                                        <h3 id="chartTitle">Biểu đồ doanh thu</h3>
+                                        <p id="reportRange" class="report-range"></p>
+                                    </div><span class="chart-unit">VND · đã thu</span></div>
+                                <div id="reportChart" class="revenue-chart-wrap" aria-label="Doanh thu theo thời gian"></div>
+                                <p id="chartSelection" class="chart-selection" role="status"></p>
+                                <p id="chartHint" class="reporting-caption chart-hint"></p>
+                            </section>
+                        </div>
+                        <section class="panel report-detail" aria-labelledby="reportDetailTitle">
+                            <div class="panel-header">
+                                <h3 id="reportDetailTitle">Chi tiết số liệu</h3><label class="report-activity-filter"><input id="onlyWithActivity" type="checkbox" checked> Chỉ hiện nhóm có giao dịch</label></div>
+                            <p id="reportRowsHint" class="reporting-caption"></p>
+                            <div class="report-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn">
+                                <table class="revenue-table">
+                                    <caption class="sr-only">Số liệu doanh thu và đơn đã thu theo khung giờ hoặc ngày</caption>
+                                    <thead>
+                                        <tr>
+                                            <th id="groupHeading">Khung giờ</th>
+                                            <th>Doanh thu (VND)</th>
+                                            <th>Đơn đã thu</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="revenueRows"></tbody>
+                                    <tfoot id="revenueFoot"></tfoot>
+                                </table>
+                            </div>
+                            <p id="reportUpdated" class="reporting-caption"></p>
                         </section>
-                    </div>
-                    <section class="panel report-detail" aria-labelledby="reportDetailTitle">
-                        <div class="panel-header"><h3 id="reportDetailTitle">Chi tiết số liệu</h3><label class="report-activity-filter"><input id="onlyWithActivity" type="checkbox" checked> Chỉ hiện nhóm có giao dịch</label></div>
-                        <p id="reportRowsHint" class="reporting-caption"></p>
-                        <div class="report-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn"><table class="revenue-table"><caption class="sr-only">Số liệu doanh thu và đơn đã thu theo khung giờ hoặc ngày</caption>
-                            <thead><tr><th id="groupHeading">Khung giờ</th><th>Doanh thu (VND)</th><th>Đơn đã thu</th></tr></thead><tbody id="revenueRows"></tbody><tfoot id="revenueFoot"></tfoot>
-                        </table></div>
-                        <p id="reportUpdated" class="reporting-caption"></p>
-                    </section>
-                    <p class="reporting-caption report-footnote">Doanh thu chỉ gồm giao dịch đã thu, loại khoản đã hoàn tiền. CSV gồm toàn bộ nhóm thời gian và lấy số liệu mới nhất của kỳ tại lúc xuất.</p>
+                        <p class="reporting-caption report-footnote">Doanh thu chỉ gồm giao dịch đã thu, loại khoản đã hoàn tiền. CSV gồm toàn bộ nhóm thời gian và lấy số liệu mới nhất của kỳ tại lúc xuất.</p>
                     </div>
 
                     <section id="tabTopDishesPanel" class="panel report-detail" hidden role="tabpanel" aria-labelledby="topDishesTitle">
                         <div class="panel-header">
-                            <div><h3 id="topDishesTitle">Top món bán chạy</h3><p id="topDishesHint" class="reporting-caption"></p></div>
+                            <div>
+                                <h3 id="topDishesTitle">Top món bán chạy</h3>
+                                <p id="topDishesHint" class="reporting-caption"></p>
+                            </div>
                             <button class="secondary-action" type="button" id="exportTopDishes" disabled>Xuất CSV Top món ↓</button>
                         </div>
-                        <div class="report-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn"><table class="revenue-table"><caption class="sr-only">Danh sách top món bán chạy theo số lượng và doanh thu</caption>
-                            <thead><tr><th>Món ăn</th><th>Kích cỡ</th><th>Số lượng</th><th>Doanh thu</th><th>Giá vốn (COGS)</th><th>Lợi nhuận gộp</th><th>Biên LN (%)</th></tr></thead>
-                            <tbody id="topDishesRows"></tbody>
-                        </table></div>
+                        <div class="report-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn">
+                            <table class="revenue-table">
+                                <caption class="sr-only">Danh sách top món bán chạy theo số lượng và doanh thu</caption>
+                                <thead>
+                                    <tr>
+                                        <th>Món ăn</th>
+                                        <th>Kích cỡ</th>
+                                        <th>Số lượng</th>
+                                        <th>Doanh thu</th>
+                                        <th>Giá vốn (COGS)</th>
+                                        <th>Lợi nhuận gộp</th>
+                                        <th>Biên LN (%)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="topDishesRows"></tbody>
+                            </table>
+                        </div>
                     </section>
 
                     <section id="tabProfitabilityPanel" hidden role="tabpanel" aria-labelledby="profitabilityTitle">
@@ -83,14 +142,30 @@
                         <div class="management-summary report-metrics" id="profitabilitySummary" aria-label="Tổng hợp giá vốn và lợi nhuận" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 18px;"></div>
                         <section class="panel report-detail">
                             <div class="panel-header">
-                                <div><h3 id="profitabilityTitle">Giá vốn &amp; Lợi nhuận (COGS)</h3><p id="profitabilityHint" class="reporting-caption"></p></div>
+                                <div>
+                                    <h3 id="profitabilityTitle">Giá vốn &amp; Lợi nhuận (COGS)</h3>
+                                    <p id="profitabilityHint" class="reporting-caption"></p>
+                                </div>
                                 <button class="secondary-action" type="button" id="exportProfitability" disabled>Xuất CSV Giá vốn ↓</button>
                             </div>
                             <nav id="profitPager" class="list-pagination" aria-label="Phân trang lợi nhuận" hidden><button type="button" id="profitPrev" class="secondary-action">Trang trước</button><span id="profitPage" role="status"></span><button type="button" id="profitNext" class="secondary-action">Trang sau</button></nav>
-                        <div class="report-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn"><table class="revenue-table"><caption class="sr-only">Chi tiết giá vốn và lợi nhuận gộp theo món</caption>
-                                <thead><tr><th>Món ăn</th><th>Kích cỡ</th><th>Số lượng</th><th>Doanh thu</th><th>Giá vốn (COGS)</th><th>Lợi nhuận gộp</th><th>Biên LN (%)</th></tr></thead>
-                                <tbody id="profitabilityRows"></tbody>
-                            </table></div>
+                            <div class="report-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn">
+                                <table class="revenue-table">
+                                    <caption class="sr-only">Chi tiết giá vốn và lợi nhuận gộp theo món</caption>
+                                    <thead>
+                                        <tr>
+                                            <th>Món ăn</th>
+                                            <th>Kích cỡ</th>
+                                            <th>Số lượng</th>
+                                            <th>Doanh thu</th>
+                                            <th>Giá vốn (COGS)</th>
+                                            <th>Lợi nhuận gộp</th>
+                                            <th>Biên LN (%)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="profitabilityRows"></tbody>
+                                </table>
+                            </div>
                         </section>
                     </section>
 
@@ -164,8 +239,13 @@
             </main>
         </div>
     </div>
-    <script src="../js/common/auth.js?v=20261201-ten3"></script><script src="../js/common/api.js?v=20261201-ten3"></script><script src="../js/common/navigation.js?v=20261204-qr-entry1"></script>
-    <script src="../js/common/reporting-session.js?v=20261201-ten3"></script><script src="../js/common/ai-conversations.js?v=20261201-ten3"></script>
-    <script src="../js/pages/reports-ai.js?v=admin-chat2"></script><script src="../js/pages/reports.js?v=admin-chat1"></script>
+    <script src="../js/common/auth.js?v=20261201-ten3"></script>
+    <script src="../js/common/api.js?v=20261201-ten3"></script>
+    <script src="../js/common/navigation.js?v=20261204-qr-entry1"></script>
+    <script src="../js/common/reporting-session.js?v=20261201-ten3"></script>
+    <script src="../js/common/ai-conversations.js?v=20261201-ten3"></script>
+    <script src="../js/pages/reports-ai.js?v=20261204-merge-fix1"></script>
+    <script src="../js/pages/reports.js?v=20261204-merge-fix1"></script>
 </body>
+
 </html>

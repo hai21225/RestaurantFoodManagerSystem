@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,6 +12,7 @@
     <link rel="stylesheet" href="../css/pages/service-workspace.css?v=donghai1">
     <link rel="stylesheet" href="../css/pages/payment-sahara.css?v=donghai1">
 </head>
+
 <body class="payment-page service-workspace service-workspace--payment">
     <div class="app-shell">
         <aside class="sidebar" aria-label="Điều hướng chính">
@@ -89,7 +91,10 @@
                     <div id="paymentDesk" class="payment-layout" role="tabpanel" aria-labelledby="checkoutTab">
                         <details id="paymentQueue" class="panel bill-list-panel" open>
                             <summary class="queue-heading">
-                                <div><p class="eyebrow">Đơn đang mở</p><h3 id="bill-list-title">Hàng chờ thanh toán</h3></div>
+                                <div>
+                                    <p class="eyebrow">Đơn đang mở</p>
+                                    <h3 id="bill-list-title">Hàng chờ thanh toán</h3>
+                                </div>
                                 <span id="billCount">0 đơn</span>
                             </summary>
                             <div class="queue-content">
@@ -97,37 +102,45 @@
                                     <label class="search-box"><span>Tìm bàn hoặc mã đơn</span><input type="search" id="billSearchInput" placeholder="Tên bàn, ORD-…"></label>
                                     <label class="search-box"><span>Trạng thái bếp</span><select id="queueStatus"><option value="all">Tất cả đơn đang mở</option><option value="ready">Đã xong bếp</option><option value="kitchen">Đang chờ bếp</option></select></label>
                                 </div>
-                                <nav class="list-pagination" aria-label="Phân trang hàng chờ"><button id="queuePrev" type="button" class="secondary-action">Trang trước</button><span id="queuePage" role="status"></span><button id="queueNext" type="button" class="secondary-action">Trang sau</button></nav><div class="bill-list" id="billList"></div>
+                                <nav class="list-pagination" aria-label="Phân trang hàng chờ"><button id="queuePrev" type="button" class="secondary-action">Trang trước</button><span id="queuePage" role="status"></span><button id="queueNext" type="button" class="secondary-action">Trang sau</button></nav>
+                                <div class="bill-list"
+                                    id="billList"></div>
                                 <div class="payment-summary" id="paymentSummary" aria-label="Thống kê thanh toán"></div>
                             </div>
                         </details>
 
                         <section id="paymentCheckout" class="panel payment-checkout" aria-labelledby="bill-detail-title">
                             <header class="invoice-toolbar">
-                                <div><p class="eyebrow">Hóa đơn hiện tại</p><h3 id="bill-detail-title">Kiểm tra &amp; thu tiền</h3></div>
+                                <div>
+                                    <p class="eyebrow">Hóa đơn hiện tại</p>
+                                    <h3 id="bill-detail-title">Kiểm tra &amp; thu tiền</h3>
+                                </div>
                                 <span id="selectedBillStatus" class="invoice-status">Chưa chọn</span>
                             </header>
                             <div class="invoice-document bill-detail-panel">
                                 <div class="bill-detail" id="billDetail"></div>
-                                <div id="invoiceTotalsSection" class="invoice-total-section"><div class="payment-total" id="paymentTotals" aria-label="Tổng tiền đơn"></div></div>
+                                <div id="invoiceTotalsSection" class="invoice-total-section">
+                                    <div class="payment-total" id="paymentTotals" aria-label="Tổng tiền đơn"></div>
+                                </div>
                                 <div id="invoicePrintActions" class="invoice-print-actions payment-actions">
                                     <button class="secondary-action" type="button" id="tableBillButton" disabled>Tạm tính bàn</button>
                                     <button class="secondary-action" type="button" id="printBillButton" disabled>In phiếu đơn</button>
                                 </div>
                             </div>
                             <section id="paymentMethodSection" class="payment-method-panel" aria-labelledby="payment-method-title">
-                                <div class="panel-header"><h3 id="payment-method-title">Phương thức thanh toán</h3><span id="paymentMethodLabel">Tiền mặt</span></div>
+                                <div class="panel-header">
+                                    <h3 id="payment-method-title">Phương thức thanh toán</h3><span id="paymentMethodLabel">Tiền mặt</span></div>
                                 <div class="method-list" id="methodList" aria-label="Phương thức thanh toán"></div>
+                                <section id="transferQrPanel" class="transfer-qr-panel" aria-label="Mã QR chuyển khoản" hidden>
+                                    <p id="transferQrAmount" class="payment-hint"></p>
+                                    <img src="../assets/qr.png" width="875" height="1240" alt="Mã VietQR để khách chuyển khoản" loading="lazy">
+                                </section>
                                 <div class="payment-entry">
                                     <label class="discount-box"><span>Mã giao dịch (không bắt buộc)</span><input type="text" id="transactionCode" maxlength="100" autocomplete="off" placeholder="Để trống để tự tạo mã thu"></label>
                                     <p id="methodHint" class="payment-hint"></p>
                                 </div>
-                                <section id="momoPanel" class="momo-panel" aria-label="Giao dịch MoMo" hidden>
-                                    <h4>MoMo</h4><div id="momoInfo"></div>
-                                    <button class="secondary-action" type="button" id="createMomoButton">Tạo giao dịch MoMo</button>
-                                    <div id="mockActions" class="payment-actions" hidden><button class="secondary-action" type="button" id="mockSuccessButton">Giả lập thành công</button><button class="secondary-action" type="button" id="mockFailButton">Giả lập thất bại</button></div>
-                                </section>
-                                <div class="invoice-confirm"><p id="paymentBlock" class="payment-hint"></p><button class="primary-action confirm-payment-button" type="button" id="confirmPaymentButton" disabled>Xác nhận đã nhận tiền</button></div>
+                                <div class="invoice-confirm">
+                                    <p id="paymentBlock" class="payment-hint"></p><button class="primary-action confirm-payment-button" type="button" id="confirmPaymentButton" disabled>Xác nhận đã nhận tiền</button></div>
                             </section>
                             <details id="orderPaymentHistory" class="invoice-history">
                                 <summary>Lịch sử thanh toán của đơn</summary>
@@ -136,7 +149,8 @@
                         </section>
                     </div>
                     <section id="paymentLedger" class="panel payment-ledger" role="tabpanel" aria-labelledby="ledgerTab" hidden>
-                        <div class="panel-header"><h3 id="ledger-title">Danh sách phiếu thu</h3><span>Lọc theo giờ thu tiền tại Việt Nam</span></div>
+                        <div class="panel-header">
+                            <h3 id="ledger-title">Danh sách phiếu thu</h3><span>Lọc theo giờ thu tiền tại Việt Nam</span></div>
                         <form id="paymentFilters" class="payment-filters">
                             <label><span>Trạng thái phiếu</span><select name="status"><option value="">Tất cả</option><option value="Paid">Đã thu</option><option value="Pending">Đang chờ</option><option value="Failed">Thất bại</option><option value="Refunded">Đã hoàn</option></select></label>
                             <label><span>Phương thức</span><select name="method"><option value="">Tất cả</option><option value="Cash">Tiền mặt</option><option value="Card">Thẻ</option><option value="Bank">Ngân hàng</option><option value="EWallet">Ví điện tử khác</option><option value="Transfer">Chuyển khoản</option><option value="MoMo">MoMo</option></select></label>
@@ -145,7 +159,22 @@
                             <label><span>Đến ngày</span><input name="to" type="date"></label>
                             <button type="submit" class="secondary-action">Lọc phiếu thu</button>
                         </form>
-                        <div class="payment-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn"><table class="payment-table" role="table" aria-labelledby="ledger-title"><thead role="rowgroup"><tr role="row"><th scope="col">Phiếu</th><th scope="col">Đơn</th><th scope="col">Phương thức</th><th scope="col">Trạng thái</th><th scope="col">Số tiền</th><th scope="col">Mã giao dịch</th><th scope="col">Thời điểm thu</th></tr></thead><tbody id="paymentRows" role="rowgroup"></tbody></table></div>
+                        <div class="payment-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn">
+                            <table class="payment-table" role="table" aria-labelledby="ledger-title">
+                                <thead role="rowgroup">
+                                    <tr role="row">
+                                        <th scope="col">Phiếu</th>
+                                        <th scope="col">Đơn</th>
+                                        <th scope="col">Phương thức</th>
+                                        <th scope="col">Trạng thái</th>
+                                        <th scope="col">Số tiền</th>
+                                        <th scope="col">Mã giao dịch</th>
+                                        <th scope="col">Thời điểm thu</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="paymentRows" role="rowgroup"></tbody>
+                            </table>
+                        </div>
                         <div class="payment-pagination"><button id="ledgerPrev" type="button" class="secondary-action">Trang trước</button><span id="ledgerPage"></span><button id="ledgerNext" type="button" class="secondary-action">Trang sau</button></div>
                     </section>
                 </section>
@@ -154,7 +183,8 @@
     </div>
     <dialog id="confirmDialog" class="payment-dialog" aria-labelledby="confirmTitle">
         <form id="confirmForm">
-            <h2 id="confirmTitle"></h2><p id="confirmDescription"></p>
+            <h2 id="confirmTitle"></h2>
+            <p id="confirmDescription"></p>
             <label id="refundReasonLabel" hidden><span>Lý do hoàn tiền</span><textarea id="refundReason" maxlength="500" rows="3"></textarea></label>
             <div class="payment-actions"><button class="secondary-action" id="cancelConfirmButton" type="button">Quay lại</button><button class="primary-action" type="submit">Xác nhận</button></div>
         </form>
@@ -174,7 +204,8 @@
         </form>
     </dialog>
     <dialog id="shiftHistoryDialog" class="payment-dialog" aria-labelledby="shiftHistoryTitle">
-        <div class="panel-header"><h2 id="shiftHistoryTitle">Lịch sử ca thu ngân</h2><button class="secondary-action" type="button" id="closeShiftHistoryButton">Đóng</button></div>
+        <div class="panel-header">
+            <h2 id="shiftHistoryTitle">Lịch sử ca thu ngân</h2><button class="secondary-action" type="button" id="closeShiftHistoryButton">Đóng</button></div>
         <nav class="list-pagination" aria-label="Phân trang lịch sử ca"><button type="button" id="shiftPrev" class="secondary-action">Trang trước</button><span id="shiftPage" role="status"></span><button type="button" id="shiftNext" class="secondary-action">Trang sau</button></nav>
         <div id="shiftHistoryBody" class="payment-table-wrap data-table-container" tabindex="0" role="region" aria-label="Bảng dữ liệu có thể cuộn"></div>
     </dialog>
@@ -188,4 +219,5 @@
     <script src="../js/common/order-submitters.js?v=20261204-submitter1"></script>
     <script src="../js/pages/payment.js?v=20261204-submitter1"></script>
 </body>
+
 </html>

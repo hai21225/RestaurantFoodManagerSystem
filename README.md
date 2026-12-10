@@ -1,10 +1,19 @@
-# Restaurant Food Manager System
 
-**Tác giả: Đông & Hải**
+ <div align="center">
+<pre>
+██████╗  ██████╗ ███╗   ██╗ ██████╗ ██╗  ██╗ █████╗ ██╗
+██╔══██╗██╔═══██╗████╗  ██║██╔════╝ ██║  ██║██╔══██╗██║
+██║  ██║██║   ██║██╔██╗ ██║██║  ███╗███████║███████║██║
+██║  ██║██║   ██║██║╚██╗██║██║   ██║██╔══██║██╔══██║██║
+██████╔╝╚██████╔╝██║ ╚████║╚██████╔╝██║  ██║██║  ██║██║
+╚═════╝  ╚═════╝ ╚═╝  ╚═══╝ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝
+</pre>
 
-Ứng dụng quản lý nhà hàng, hỗ trợ các bộ phận phục vụ, bếp, thu ngân và kho
-phối hợp từ gọi món đến thanh toán. Backend dùng **ASP.NET Core 8, Entity Framework Core
-và SQL Server**; frontend dùng **HTML, CSS và JavaScript**, không cần npm hay bước build.
+<h3>NHÀ HÀNG DONGHAI</h3>
+<p>ASP.NET Core + SQL Server + Docker</p>
+</div>
+
+---
 
 Chức năng chính: quản lý bàn và đặt bàn trước, gọi món tại bàn/QR, xử lý và in phiếu
 bếp, thu tiền và ca thu ngân, kho–nhập hàng, thực đơn–công thức, nhân viên–phân quyền,
@@ -14,22 +23,31 @@ và phân trang cho các danh sách lớn.
 
 ## Chuẩn bị
 
-Cài **.NET SDK 8**, **Python 3** và **SQL Server/SQL Express**; bảo đảm SQL Server đang chạy.
+Các lệnh dưới đây dùng **Windows PowerShell**. Cần cài:
+
+- .NET SDK 8 và SQL Server/SQL Express đang chạy.
+- Python 3 để phục vụ frontend tĩnh; không cần `npm install` hay `npm run dev`.
+- Git nếu tải bằng lệnh clone. Node.js 20+ chỉ cần khi chạy test frontend.
+
+Kiểm tra công cụ:
 
 ```powershell
-git clone --branch dong https://github.com/hai21225/RestaurantFoodManagerSystem.git
-cd RestaurantFoodManagerSystem
+dotnet --list-sdks
+python --version
+Get-Service -Name 'MSSQL$SQLEXPRESS'
 ```
 
-Backend dùng kết nối `ConnectionStrings:DefaultConnection` đang cấu hình.
-Nếu máy dùng SQL instance khác, tạo file `RestaurantFoodManagerSystem/.env`:
+Nếu SQL Express đang dừng, mở PowerShell bằng quyền Administrator và chạy
+`Start-Service -Name 'MSSQL$SQLEXPRESS'`. Đổi tên dịch vụ nếu dùng SQL instance khác.
 
-```ini
-ConnectionStrings__DefaultConnection=Server=localhost\SQLEXPRESS;Database=RestaurantFoodManager;Integrated Security=True;TrustServerCertificate=True
+Tải source:
+
+```powershell
+git clone https://github.com/hai21225/RestaurantFoodManagerSystem.git
+Set-Location .\RestaurantFoodManagerSystem
 ```
 
-Đổi `localhost\SQLEXPRESS` theo máy của bạn. File `.env` được Git bỏ qua.
-Tài khoản kết nối SQL Server cần quyền tạo database nếu chưa có và cập nhật schema.
+## Chạy nhanh cả backend và frontend bằng file BAT
 
 ## Chạy dự án
 
@@ -39,57 +57,158 @@ Bấm đúp **[start-backend.bat](start-backend.bat)** ở thư mục gốc, ho�
 .\start-backend.bat
 ```
 
-BAT mở hai cửa sổ Backend và Frontend. Mỗi lần backend khởi động từ BAT sẽ:
-
-1. Dùng khóa JWT từ biến môi trường nếu đã có; nếu chưa, tự tạo một lần và dùng lại
-   khóa tại `%LOCALAPPDATA%\RestaurantFoodManagerSystem\jwt-signing-key.txt`.
-2. Áp dụng migration còn thiếu trên database đang cấu hình.
-3. Chạy [BasicDataSeeder](RestaurantFoodManagerSystem/Infrastructure/Persistence/BasicDataSeeder.cs)
-   để bổ sung tài khoản, bàn, nguyên liệu, món và công thức khởi tạo.
-
-Đợi backend khởi động xong rồi mở:
-
-- **Website:** [http://localhost:5500/pages/login.html](http://localhost:5500/pages/login.html)
-- **Swagger/API:** [http://localhost:5225/swagger/index.html](http://localhost:5225/swagger/index.html)
-
-Nhấn **Ctrl+C** ở từng cửa sổ để dừng. Nếu cổng đã có tiến trình chạy, BAT không mở thêm;
-hãy dừng backend cũ rồi chạy lại BAT để áp dụng code hoặc seed mới.
+### 1. Nạp khóa JWT riêng trên máy và khởi động
 
 ```powershell
-.\start-backend.bat --check     # Kiểm tra công cụ; không chạy ứng dụng, migration hay seed
-.\start-backend.bat --backend   # Chỉ chạy backend, migration và seed
-.\start-backend.bat --frontend  # Chỉ chạy frontend
+$taskConfigDirectory = Join-Path $env:LOCALAPPDATA 'RestaurantFoodManagerSystem'
+$taskJwtKeyPath = Join-Path $taskConfigDirectory 'jwt-signing-key.txt'
+New-Item -ItemType Directory -Path $taskConfigDirectory -Force | Out-Null
+if (-not (Test-Path -LiteralPath $taskJwtKeyPath)) {
+    $taskJwtBytes = New-Object byte[] 48
+    $taskRandom = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $taskRandom.GetBytes($taskJwtBytes)
+    } finally {
+        $taskRandom.Dispose()
+    }
+    [System.IO.File]::WriteAllText($taskJwtKeyPath, [Convert]::ToBase64String($taskJwtBytes))
+}
+$env:Authentication__Jwt__Key = [System.IO.File]::ReadAllText($taskJwtKeyPath).Trim()
+dotnet restore RestaurantFoodManagerSystem.sln
+dotnet run --project RestaurantFoodManagerSystem --no-launch-profile --urls http://localhost:5225
+```
+## Terminal 2 — chạy frontend
+
+Tại thư mục gốc repository:
+
+```powershell
+python -m http.server 5500 --bind localhost --directory frontend
 ```
 
-## Trợ lý AI
+Nếu máy dùng Python Launcher, thay `python` bằng `py -3`.
+Mở [trang đăng nhập](http://localhost:5500/pages/login.html).
+Nếu đang dùng cổng **5501**, chạy lệnh sau thay cho lệnh 5500 và mở đúng URL tương ứng:
 
-Đăng nhập bằng tài khoản quản trị viên, mở **Báo cáo → trợ lí AI donghai** để hỏi
-về số liệu nhà hàng. Mục **Cấu hình kết nối Qwen** dùng để thiết lập và kiểm tra
-kết nối. Khi Qwen không khả dụng, phần phân tích dùng chế độ tổng hợp C# dự phòng.
+## URL khi triển khai Docker và chia sẻ QR bàn
 
-## Tài khoản theo vai trò
+Trình duyệt gọi `/api/` và `/hubs/` qua tên miền frontend. Nginx chuyển tiếp cả hai
+đến `BACKEND_BASE_URL`, mặc định là `http://backend:8080` trong Docker Compose.
+Nếu backend chạy ở địa chỉ khác, đặt `BACKEND_BASE_URL` trong môi trường của container
+frontend. Dùng địa chỉ gốc gồm giao thức và tên miền, ví dụ `https://backend.example.com`,
+không kèm `/api` hoặc dấu `/` cuối.
 
-Seeder tạo những tài khoản sau khi chưa tồn tại:
+Khi frontend đã có địa chỉ HTTPS công khai, đăng nhập trang quản trị bằng chính địa chỉ
+đó và mở **Xem QR bàn**. Hộp thoại mặc định dùng địa chỉ web đang mở. Nếu trình duyệt đã
+lưu địa chỉ khác, nhập tên miền công khai vào **Địa chỉ web khách truy cập** và chọn
+**Cập nhật QR**. Sau đó tải lại ảnh PNG để chia sẻ vì ảnh đã tải giữ nguyên URL đã mã hóa.
 
-| Vai trò | Tên đăng nhập | Mật khẩu khởi tạo | Công việc chính |
-|---|---|---|---|
-| Quản trị viên | `admin` | `123456` | Quản trị hệ thống, xem báo cáo |
-| Phục vụ | `waiter` | `123456` | Chọn bàn, gửi và theo dõi món |
-| Bếp | `chef` | `123456` | Nhận món, báo tiến độ, thiếu/hỏng, in phiếu |
-| Thu ngân | `cashier` | `123456` | Thu tiền, phiếu thu, quản lý ca |
-| Quản lý kho | `warehouse` | `123456` | Nguyên liệu, công thức, tồn kho, nhập hàng |
+### Bật HTTPS trên Azure VM
 
-**Khách hàng** tự tạo tài khoản tại [trang đăng ký](http://localhost:5500/pages/register.html);
-không có tài khoản khách hàng được seed sẵn. Menu hiển thị theo vai trò được cấp.
+Để GitHub Actions tự build/push, SSH deploy và thiết lập HTTPS, xem [hướng dẫn CI/CD](deploy/README.md).
+Các bước bên dưới dành cho triển khai thủ công.
 
-Mật khẩu trong bảng chỉ áp dụng cho tài khoản mới được seed. Nếu tên đăng nhập hoặc
-email đã tồn tại, seeder giữ mật khẩu hiện có. Các tài khoản cũ của nhóm vẫn được giữ lại.
+Tên miền triển khai: `donghai.centralindia.cloudapp.azure.com`.
+Nginx frontend xử lý HTTPS; backend tiếp tục nghe HTTP nội bộ tại `backend:8080`.
+Chứng chỉ được tạo và lưu trong Docker volume `letsencrypt` trên VM.
 
-## Lưu ý
+**Chuẩn bị:**
 
-- Seed không xóa toàn bộ database hoặc lịch sử đơn; mục khởi tạo đã ngừng dùng có thể được tạo lại.
-- Sao lưu database đang sử dụng trước khi áp dụng migration mới. Clone Git không tải kèm dữ liệu riêng của máy khác.
-- MoMo có chế độ mô phỏng; thanh toán thật cần cấu hình nhà cung cấp.
-- Không đưa khóa JWT, file `.env` hoặc thông tin kết nối riêng lên Git; đổi mật khẩu khởi tạo khi dùng ngoài môi trường học tập.
-- Nếu chưa có tài khoản hoặc backend báo lỗi, xem cửa sổ Backend và kiểm tra đúng database.
-  Nếu giao diện còn bản cũ, tải lại bằng **Ctrl+Shift+R**.
+- DNS của tên miền phải trỏ đến Public IP của VM.
+- Azure NSG cho phép inbound TCP 80 và 443. Firewall của VM, nếu bật, cũng phải cho phép hai cổng này.
+- Chờ GitHub Actions build/push image frontend mới có đường dẫn xác thực ACME.
+- Chép `docker-compose.yml`, `docker-compose.https.yml` và `deploy/nginx.https.conf.template`
+  sang `~/restaurant` trên VM, giữ đúng thư mục `deploy/` và giữ cấu hình `.env` riêng của VM.
+  File Compose vẫn cần các biến môi trường runtime, gồm khóa JWT đã cấu hình trước đó.
+
+**1. Cập nhật frontend ở chế độ HTTP để xin chứng chỉ lần đầu:**
+
+Chạy từ `~/restaurant` trên VM:
+
+```bash
+sudo docker compose pull frontend
+sudo docker compose up -d --no-deps frontend
+curl -I http://donghai.centralindia.cloudapp.azure.com/
+```
+
+Chỉ tiếp tục khi HTTP trả về `200 OK`. Chưa dùng file Compose HTTPS ở bước này vì chứng chỉ chưa tồn tại.
+Kiểm tra thêm đường xác thực chứng chỉ; lệnh `curl` dưới đây phải in ra `ready`:
+
+```bash
+sudo docker compose run --rm --no-deps --entrypoint sh certbot -c \
+  'mkdir -p /var/www/certbot/.well-known/acme-challenge && printf ready > /var/www/certbot/.well-known/acme-challenge/probe'
+curl --fail http://donghai.centralindia.cloudapp.azure.com/.well-known/acme-challenge/probe
+```
+
+**2. Xin chứng chỉ Let's Encrypt:**
+
+Nhập email của bạn khi được hỏi. Lệnh dùng webroot chung với Nginx, không cần dừng frontend.
+
+```bash
+read -r -p "Email đăng ký Let's Encrypt: " CERTBOT_EMAIL
+sudo docker compose run --rm --no-deps certbot certonly \
+  --webroot --webroot-path /var/www/certbot \
+  --cert-name donghai.centralindia.cloudapp.azure.com \
+  --domain donghai.centralindia.cloudapp.azure.com \
+  --email "$CERTBOT_EMAIL" --agree-tos --non-interactive
+```
+
+Chỉ chuyển sang bước 3 khi Certbot báo đã cấp chứng chỉ thành công.
+
+**3. Kiểm tra cấu hình và bật HTTPS:**
+
+```bash
+sudo docker compose -f docker-compose.yml -f docker-compose.https.yml \
+  run --rm --no-deps frontend nginx -t
+sudo docker compose -f docker-compose.yml -f docker-compose.https.yml \
+  up -d --no-deps frontend
+curl -I https://donghai.centralindia.cloudapp.azure.com/
+curl -I http://donghai.centralindia.cloudapp.azure.com/
+```
+
+HTTPS phải trả về `200 OK`; HTTP chuyển sang HTTPS bằng mã `308`.
+Mở `https://donghai.centralindia.cloudapp.azure.com/` để sử dụng.
+Frontend gọi API cùng origin và tự dùng `wss://` cho WebSocket.
+Nếu trình duyệt từng lưu URL API khác, xóa mục `restaurant.apiBaseUrl` trong Local Storage của origin này rồi tải lại.
+
+**Sau khi bật HTTPS, luôn dùng cả hai file Compose khi cập nhật frontend:**
+
+```bash
+sudo docker compose -f docker-compose.yml -f docker-compose.https.yml pull frontend
+sudo docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --no-deps frontend
+```
+
+**4. Kiểm tra và tự động gia hạn:**
+
+```bash
+sudo docker compose run --rm --no-deps certbot renew --dry-run
+```
+
+Sau khi kiểm tra thành công, mở `sudo crontab -e` và thêm dòng dưới đây để kiểm tra gia hạn hằng ngày.
+Thay `/home/hai-thanh/restaurant` nếu bạn đặt bộ Compose ở đường dẫn khác.
+Giữ cổng 80 mở cho các lần xác thực gia hạn.
+Các biến bắt buộc của Compose phải có trong `.env` ở thư mục này; cron không kế thừa các biến `export` từ terminal.
+
+```cron
+0 3 * * * cd /home/hai-thanh/restaurant && docker compose run --rm --no-deps certbot renew --quiet && docker compose -f docker-compose.yml -f docker-compose.https.yml exec -T frontend nginx -s reload
+```
+
+Các lệnh cập nhật trên chỉ thay frontend, không chạy lại backend hoặc migration.
+Giữ volume `letsencrypt` khi cập nhật container vì volume chứa chứng chỉ, khóa riêng và cấu hình gia hạn.
+
+## Tài khoản demo theo vai trò
+
+Các tài khoản dưới đây do nhóm bàn giao, đã kiểm tra đăng nhập và đúng vai trò trên
+database gốc `RestaurantFoodManager`
+
+| Vai trò | Tên đăng nhập hoặc email | Mật khẩu |
+| --- | --- | --- |
+| Bếp (`Chef`) | `chef@restaurant.local` | `123456` |
+| Phục vụ (`Waiter`) | `waiter@restaurant.local` | `123456` |
+| Thu ngân (`Cashier`) | `cashier@restaurant.local` | `123456` |
+| Quản trị (`Admin`) | `admin@restaurant.local` | `123456` |
+| Nhân viên kho (`WarehouseManager`) | `warehouse@restaurant.local` | `123456` |
+
+
+
+
+

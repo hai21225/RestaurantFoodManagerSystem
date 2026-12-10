@@ -13,13 +13,14 @@
     };
     const labels = { Pending: "Chờ xử lý", SentToKitchen: "Đã gửi bếp", Preparing: "Bếp đang làm", Ready: "Sẵn sàng", Completed: "Hoàn tất", Paid: "Đã thu", Cancelled: "Đã hủy", Failed: "Thất bại", Refunded: "Đã hoàn tiền" };
     const state = { method: "Cash", filters: {}, modal: null, lastRefresh: 0, printing: false, readFailureNotice: false, workspace: "checkout" };
+    const checkoutMethods = { ...methods, Transfer: "Chuyển khoản QR" };
+    delete checkoutMethods.MoMo;
     const methodIcons = {
         Cash: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9h.01M18 15h.01"/>',
         Card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
         Bank: '<path d="m3 9 9-6 9 6H3Zm2 0v10m5-10v10m4-10v10m5-10v10M2 21h20"/>',
         EWallet: '<path d="M20 8V6a2 2 0 0 0-2-2H6a3 3 0 0 0 0 6h14v10H6a3 3 0 0 1-3-3V7"/><path d="M16 13h5v4h-5z"/>',
-        Transfer: '<path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/>',
-        MoMo: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M7 16V8l5 5 5-5v8"/>'
+        Transfer: '<path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/>'
     };
     // Queue/ledger success is independent of session.loaded, which describes the selected order.
     const reads = { queue: { loaded: false, loading: false, failed: false }, ledger: { loaded: false, loading: false, failed: false } };
@@ -105,43 +106,30 @@
         html("billDetail", order ? `<div class="bill-heading"><strong>Bàn ${esc(tableName(order.tableId))} · ORD-${order.orderId}</strong>
             <span>Mở lúc ${time(order.createdAt)}</span><span>Trạng thái bàn: ${esc(tableStatuses[tableStatus] || tableStatus || "—")}</span>
             ${depositNote}${order.note ? `<p>Ghi chú hóa đơn: ${esc(order.note)}</p>` : ""}${!session.loaded ? '<p class="is-error">Chi tiết lần trước chỉ để tham khảo. Bấm Làm mới để tải lại trước khi thu tiền.</p>' : ""}</div>${itemsHtml(order.items)}` : `<p class="empty-state">${reads.queue.failed ? "Không tải được danh sách đơn. Bấm Làm mới để thử lại." : reads.queue.loading ? "Đang tải danh sách đơn…" : "Chọn đơn để xem món và lịch sử thanh toán."}</p>`);
-        html("paymentTotals", totals(order)); $("paymentBlock").textContent = stale() ? "Dữ liệu chưa được làm mới đầy đủ. Bấm Làm mới trước khi ghi nhận khoản thu." : session.block();
-        $("confirmPaymentButton").disabled = paymentLocked() || Boolean(session.block()) || state.method === "MoMo";
+        const block = session.block();
+        const canCollect = !paymentLocked() && !block;
+        const isTransfer = state.method === "Transfer";
+        html("paymentTotals", totals(order)); $("paymentBlock").textContent = stale() ? "Dữ liệu chưa được làm mới đầy đủ. Bấm Làm mới trước khi ghi nhận khoản thu." : block;
+        $("confirmPaymentButton").disabled = !canCollect;
         $("confirmPaymentButton").textContent = session.busy ? "Đang xử lý…" : "Xác nhận đã nhận tiền";
-        $("transactionCode").disabled = locked() || state.method === "MoMo";
+        $("transactionCode").disabled = locked();
         $("printBillButton").disabled = paymentLocked() || !session.loaded;
         $("tableBillButton").disabled = paymentLocked() || !session.loaded || ["Paid", "Cancelled"].includes(order?.status);
-        html("methodList", Object.entries(methods).map(([value, label]) => `<button class="method-button${value === state.method ? " is-active" : ""}"
+        html("methodList", Object.entries(checkoutMethods).map(([value, label]) => `<button class="method-button${value === state.method ? " is-active" : ""}"
             aria-pressed="${value === state.method}" type="button" data-method="${value}"${locked() ? " disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${methodIcons[value]}</svg><span>${label}</span><span class="method-check" aria-hidden="true">✓</span></button>`).join(""));
-        $("paymentMethodLabel").textContent = methods[state.method];
-        $("methodHint").textContent = state.method === "MoMo" ? "Tạo giao dịch và chờ xác nhận kết quả. Tạo mã chưa có nghĩa đã thu tiền."
+        $("paymentMethodLabel").textContent = checkoutMethods[state.method];
+        $("methodHint").textContent = isTransfer ? "Kiểm tra tiền đã vào tài khoản rồi bấm Xác nhận đã nhận tiền."
             : "Chỉ xác nhận sau khi đã nhận tiền hoặc kiểm tra giao dịch bên ngoài. Phần mềm ghi nhận khoản thu.";
+        $("transferQrPanel").hidden = !isTransfer || !canCollect;
+        if (isTransfer && canCollect) {
+            $("transferQrAmount").textContent = order.reservationId ? "Đối chiếu số tiền còn phải thu sau khi trừ cọc (nếu có)."
+                : `Số tiền chuyển: ${money(order.totalAmount)}`;
+        }
         html("orderPayments", session.payments.length ? session.payments.map((p) => `<article class="payment-record">
             <div><strong>Phiếu #${p.paymentId} · ${esc(labels[p.status] || p.status)}</strong><span>${esc(methods[p.paymentMethod] || p.paymentMethod)} · ${money(p.amount)}</span>
             <span>Mã: ${esc(p.transactionCode)}</span><span>Tạo: ${time(p.createdAt)} · Thu: ${time(p.paidAt)} · Người thu #${p.createdBy}</span>
             ${p.refundedAt ? `<span>Hoàn: ${time(p.refundedAt)}</span>` : ""}${p.note ? `<span>${esc(p.note)}</span>` : ""}</div>
             ${p.status === "Paid" && order?.status === "Paid" ? `<button class="secondary-action" type="button" data-refund="${p.paymentId}"${paymentLocked() || !session.loaded ? " disabled" : ""}>Hoàn toàn bộ phiếu #${p.paymentId}</button>` : ""}</article>`).join("") : `<p class="empty-state">${!order ? "Chọn đơn để xem phiếu thu." : !session.loaded ? "Chưa đọc được phiếu thu mới nhất. Bấm Làm mới để thử lại." : "Đơn chưa có phiếu thu."}</p>`);
-        renderMomo();
-    }
-    function safeUrl(value) {
-        try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) ? url.href : ""; } catch (_) { return ""; }
-    }
-    function renderMomo() {
-        const pending = session.pendingMomo(), intent = session.intent();
-        $("momoPanel").hidden = state.method !== "MoMo" && !pending;
-        $("createMomoButton").disabled = paymentLocked() || !session.loaded || (pending ? !["Ready", "Completed"].includes(session.order?.status) : Boolean(session.block()));
-        $("createMomoButton").textContent = pending ? "Lấy lại thông tin MoMo đang chờ" : "Tạo giao dịch MoMo";
-        let html = pending ? `<p>Phiếu MoMo #${pending.paymentId} đang chờ · ${money(pending.amount)}. Kiểm tra kết quả mỗi 3 giây.</p>` : "<p>Chưa có giao dịch MoMo đang chờ.</p>";
-        if (intent?.isMock) html += '<p class="mock-label">CHẾ ĐỘ GIẢ LẬP — Không thu tiền thật, không có QR thanh toán thật.</p>';
-        else if (intent) {
-            const redirect = safeUrl(intent.redirectUrl), qr = safeUrl(intent.qrCodeUrl);
-            html += `${qr ? `<img class="momo-qr" src="${esc(qr)}" alt="QR MoMo do nhà cung cấp trả về" referrerpolicy="no-referrer">` : ""}
-                ${redirect ? `<a class="secondary-action" href="${esc(redirect)}" target="_blank" rel="noopener noreferrer">Mở trang thanh toán MoMo</a>` : "<p>Nhà cung cấp chưa trả đường dẫn thanh toán.</p>"}`;
-        }
-        if (pending && pending.amount !== session.order?.totalAmount) html += '<p class="is-error">Số tiền giao dịch khác tổng đơn mới nhất. Cần đối chiếu trước khi thu.</p>';
-        $("momoInfo").innerHTML = html; $("mockActions").hidden = !intent?.isMock;
-        $("mockSuccessButton").disabled = paymentLocked() || !session.loaded || !["Ready", "Completed"].includes(session.order?.status) || pending?.amount !== session.order?.totalAmount;
-        $("mockFailButton").disabled = paymentLocked() || !session.loaded;
     }
     function renderLedger() {
         const ledgerStatus = ready("ledger") ? "" : `<tr role="row" class="payment-empty-row"><td role="cell" colspan="7"><span class="${reads.ledger.failed ? "is-error" : ""}" role="status">${readMessage("ledger")}</span></td></tr>`;
@@ -166,7 +154,7 @@
                 ["Tiền đầu ca", money(shift.openingCash)],
                 ["Thu tiền mặt", money(shift.cashTotal)],
                 ["Thu thẻ", money(shift.cardTotal)],
-                ["Thu MoMo", money(shift.momoTotal)],
+                ...(shift.momoTotal ? [["Thu MoMo", money(shift.momoTotal)]] : []),
                 ["Hoàn tiền", money(shift.refundTotal)],
                 ["Tiền mặt dự kiến", money(shift.expectedCash)]
             ].map(([label, value]) => `<article class="payment-summary-card"><span>${label}</span><strong>${esc(value)}</strong></article>`).join(""));
@@ -231,11 +219,9 @@
         if (paymentLocked() || !session.loaded) return;
         state.modal = { kind, data, expected: snapshot(session.order) };
         const p = session.payments.find((row) => row.paymentId === data.paymentId);
-        $("confirmTitle").textContent = kind === "refund" ? "Hoàn toàn bộ khoản thu" : kind === "mock" ? "Giả lập kết quả MoMo" : kind === "momo" ? "Tạo / lấy giao dịch MoMo" : "Xác nhận khoản tiền đã nhận";
+        $("confirmTitle").textContent = kind === "refund" ? "Hoàn toàn bộ khoản thu" : "Xác nhận khoản tiền đã nhận";
         $("confirmDescription").textContent = kind === "refund" ? `Hoàn ${money(p?.amount)} của phiếu #${data.paymentId}. Đơn sẽ mở lại chờ thu; hãy trả tiền cho khách theo quy trình của quán.`
-            : kind === "mock" ? `Đánh dấu giao dịch thử ${data.success ? "thành công" : "thất bại"}. Không có tiền thật.`
-            : kind === "momo" ? `ORD-${session.order.orderId} · ${money(session.order.totalAmount)}. Tạo giao dịch chưa đóng đơn.`
-            : `ORD-${session.order.orderId} · ${methods[data.method]} · ${money(session.order.totalAmount)}. Chỉ xác nhận khi đã nhận đủ tiền.`;
+            : `ORD-${session.order.orderId} · ${checkoutMethods[data.method]} · Tổng đơn ${money(session.order.totalAmount)}. Chỉ xác nhận khi đã nhận đủ tiền.`;
         $("refundReasonLabel").hidden = kind !== "refund"; $("refundReason").required = kind === "refund"; $("refundReason").value = "";
         $("confirmDialog").showModal();
     }
@@ -291,9 +277,6 @@
         const refund = event.target.closest("[data-refund]"); if (refund) openConfirm("refund", { paymentId: Number(refund.dataset.refund) });
     });
     $("confirmPaymentButton").addEventListener("click", () => openConfirm("direct", { method: state.method, transactionCode: $("transactionCode").value }));
-    $("createMomoButton").addEventListener("click", () => openConfirm("momo"));
-    $("mockSuccessButton").addEventListener("click", () => openConfirm("mock", { success: true }));
-    $("mockFailButton").addEventListener("click", () => openConfirm("mock", { success: false }));
     $("cancelConfirmButton").addEventListener("click", () => $("confirmDialog").close());
     $("confirmForm").addEventListener("submit", (event) => {
         event.preventDefault(); const modal = state.modal; if (!modal || paymentLocked()) return;
@@ -301,8 +284,7 @@
         run(async () => {
             const result = await session.command(modal.kind, modal.data, modal.expected);
             if (modal.kind === "direct") notice(`Đã ghi nhận phiếu #${result.paymentId} · ${money(result.amount)}.`);
-            else if (modal.kind === "refund") notice("Đã ghi nhận hoàn tiền và mở lại đơn chờ thu.");
-            else notice(modal.kind === "momo" ? "Đã tải giao dịch MoMo. Đang chờ xác nhận kết quả." : "Đã tải kết quả giao dịch giả lập.");
+            else notice("Đã ghi nhận hoàn tiền và mở lại đơn chờ thu.");
             await refresh();
         });
     });
